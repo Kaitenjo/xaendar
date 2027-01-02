@@ -1,0 +1,11 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli",
+    "build-tools",
+    "i18n",
+    "claude-plugin"
+  ],
+  "en": "`xd start --pseudo` shows the interface before its translations: every message with accented letters, a third longer and between brackets (`Save changes` is `[Šàvé çhàñĝéš~~~~]`), so a text that reads as usual is not marked and one without its last bracket is cut. It needs no catalog.",
+  "it": "`xd start --pseudo` mostra l'interfaccia prima delle traduzioni: ogni messaggio ha le lettere accentate, è più lungo di un terzo ed è tra parentesi quadre (`Save changes` è `[Šàvé çhàñĝéš~~~~]`), così un testo che si legge come al solito non è marcato e uno senza l'ultima parentesi è tagliato. Non richiede cataloghi."
+}

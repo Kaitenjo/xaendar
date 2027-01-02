@@ -32,4 +32,9 @@ export type I18nRuntimeModeOptions = {
    * source in that locale. A translation that is not valid is always an error. Defaults to `'warning'`.
    */
   readonly missing?: MissingTranslation;
+  /**
+   * Shows the interface before its translations, as in a build in one locale: the messages are written in the code in the
+   * source locale, with no lookup, so a change of the locale changes the formatters only.
+   */
+  readonly pseudo?: boolean;
 };

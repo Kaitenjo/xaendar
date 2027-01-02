@@ -6133,7 +6133,7 @@
           "th3": "Descrizione",
           "td1": "<code>xd new &lt;nome&gt;</code>",
           "td2": "Crea un progetto e ne installa le dipendenze; senza <code>--style</code> chiede il formato dei fogli di stile; con <code>--ssr</code>, il progetto renderizza le sue pagine sul server; con <code>--routing</code>, ha il router, le sue route e una prima pagina. Con <code>--i18n</code>, viene compilato una volta per lingua, con <code>--i18n runtime</code> una volta per tutte.",
-          "td3": "Avvia il dev server di Vite con i plugin Xaendar. <code>--locale</code>: una lingua di un progetto con <code>i18n</code>.",
+          "td3": "Avvia il dev server di Vite con i plugin Xaendar. In un progetto con <code>i18n</code>, <code>--locale</code>: una delle sue lingue; <code>--pseudo</code>: ogni messaggio accentato e tra parentesi quadre, per provare l’interfaccia prima delle traduzioni.",
           "td4": "Compila il progetto con i plugin Xaendar, poi le sue librerie; <code>--app</code> o <code>--libs</code> compila solo una delle due parti, il nome di una libreria quella libreria. Con <code>i18n</code>, una volta per lingua, in <code>dist/&lt;locale&gt;</code>; <code>--locale</code> ne compila una. Con <code>\"mode\": \"runtime\"</code>, una volta per tutte le lingue.",
           "td5": "<code>xd generate component &lt;nome&gt;</code>, <code>xd g c</code>",
           "td6": "Crea la cartella di un componente, con un foglio di stile nel formato di <code>xaendar.json</code>.",
@@ -6585,7 +6585,7 @@
         "whyWhen": {
           "title": "Due modalità, e quando scegliere ciascuna",
           "p1": "<strong>Una build per lingua</strong>, la modalità predefinita, dà le pagine più piccole: il bundle di <code>it</code> contiene testo italiano, senza catalogo, senza ricerche e senza codice di traduzione. Un’altra lingua è un’altra build a un altro URL, <code>/it/</code>, e cambiare lingua carica una pagina. Sceglila quando chi visita resta in una lingua, come in un sito di contenuti.",
-          "p2": "<strong>Runtime</strong> è un’unica build, e un unico processo del server, per tutte le lingue: la lingua cambia sul posto e la pagina conserva il suo stato, compreso quanto scritto in un form. Ogni pagina scarica solo il catalogo della sua lingua, nessuno per quella di partenza, i cui testi sono nel codice; un messaggio costa più codice che nell’altra modalità, soprattutto quando una lingua ne scrive gli elementi in un altro ordine. Sceglila per un’applicazione in cui si lavora, o quando un solo processo deve servire ogni lingua. Vedi <em>Modalità runtime</em> più sotto.",
+          "p2": "<strong>Runtime</strong> è un’unica build, e un unico processo del server, per tutte le lingue: la lingua cambia sul posto e la pagina conserva il suo stato, compreso quanto scritto in un form. Ogni pagina scarica solo il catalogo della sua lingua, nessuno per quella di partenza, i cui testi sono nel codice: una lingua ha un solo catalogo, per tutta l’applicazione, quindi sopra il migliaio di messaggi conviene una build per lingua. Un messaggio costa più codice che nell’altra modalità, soprattutto quando una lingua ne scrive gli elementi in un altro ordine. Sceglila per un’applicazione in cui si lavora, o quando un solo processo deve servire ogni lingua. Vedi <em>Modalità runtime</em> più sotto.",
           "p4": "Messaggi, cataloghi, controlli ed editor sono gli stessi in entrambe, quindi un’applicazione può cambiare modalità in seguito: le sezioni qui sotto valgono per entrambe, salvo quando ne nominano una.",
           "p3": "Il pacchetto è opzionale. Senza <code>@xaendar/i18n</code> tra le dipendenze del progetto, <code>i18n</code> è un normale attributo, <code>@plural</code> e <code>@select</code> sono parole chiave sconosciute e il compilatore non ha alcuna regola sui messaggi: tutta la sintassi qui sotto è l’<a href=\"/it/tools/compiler-extensions\">estensione del compilatore</a> del pacchetto."
         },
@@ -6634,7 +6634,8 @@
         },
         "develop": {
           "title": "Sviluppare e avviare un progetto",
-          "p1": "Senza la modalità runtime <code>xd start</code> serve una lingua alla volta, quella di partenza se <code>--locale</code> non ne indica un’altra, a <code>/</code> senza prefisso: riavvialo per vedere un’altra lingua. <code>xd new --i18n</code> avvia un progetto compilato in inglese e italiano, con la sezione di <code>xaendar.json</code>, la dipendenza, due cataloghi vuoti e un primo messaggio nel template radice; con <code>--ssr</code> anche il <code>server.ts</code> generato serve le lingue."
+          "p1": "Senza la modalità runtime <code>xd start</code> serve una lingua alla volta, quella di partenza se <code>--locale</code> non ne indica un’altra, a <code>/</code> senza prefisso: riavvialo per vedere un’altra lingua. <code>xd new --i18n</code> avvia un progetto compilato in inglese e italiano, con la sezione di <code>xaendar.json</code>, la dipendenza, due cataloghi vuoti e un primo messaggio nel template radice; con <code>--ssr</code> anche il <code>server.ts</code> generato serve le lingue.",
+          "p2": "<code>--pseudo</code> mostra l’interfaccia prima delle traduzioni, in entrambe le modalità: ogni messaggio ha le lettere accentate, è più lungo di un terzo ed è tra parentesi quadre. Un testo che si legge come al solito non è marcato, attributi compresi; uno senza l’ultima parentesi è tagliato. Prende i messaggi come sono nel codice, senza cataloghi da estrarre o leggere; segnaposto, elementi e plurali continuano a funzionare, e gli indirizzi restano come sono."
         },
         "serving": {
           "title": "Servire le lingue",
@@ -8608,7 +8609,7 @@
       "fix": "Indica una delle lingue elencate, oppure aggiungi la lingua a locales."
     },
     "✖  --locale it: xaendar.json has no i18n section, so the project is built in no language: add { \"i18n\": { \"sourceLocale\": \"en\", \"locales\": { \"it\": \"locale/messages.it.json\" } } }.": {
-      "cause": "--locale passato a xd build, xd prerender o xd start in un progetto senza la sezione i18n.",
+      "cause": "--locale passato a xd build, xd prerender o xd start in un progetto senza la sezione i18n. Anche xd start --pseudo richiede la sezione.",
       "fix": "Aggiungi la sezione, oppure ometti --locale."
     },
     "✖  --locale it builds the application in one of its languages: the libraries of a workspace are built in none.": {

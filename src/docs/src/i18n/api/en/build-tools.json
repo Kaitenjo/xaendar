@@ -56,7 +56,8 @@
       "locale": "<p>The locale of the build, a BCP 47 tag such as <code>it</code> or <code>pt-BR</code>. The <code>@plural</code> blocks select the plural category of a number in it, whatever the <code>locale</code> signal holds.</p>",
       "catalog": "<p>The translations, by id of message, in the format of the catalogs (<code>{ greeting: 'Ciao, {name}!' }</code>). Without it the templates keep their own texts and no message is reported missing. A function is called again when one of <code>files</code> changes in the dev server.</p>",
       "files": "<p>The files of the catalog, which the dev server watches: a change reloads the page.</p>",
-      "missing": "<p>What a message with no translation (or an empty one) does: <code>'error'</code> fails the build, <code>'warning'</code> keeps its text and warns once, with the template and the position, <code>'ignore'</code> keeps it silently. Defaults to <code>'warning'</code>.</p>"
+      "missing": "<p>What a message with no translation (or an empty one) does: <code>'error'</code> fails the build, <code>'warning'</code> keeps its text and warns once, with the template and the position, <code>'ignore'</code> keeps it silently. Defaults to <code>'warning'</code>.</p>",
+      "pseudo": "<p>Shows the interface before its translations, for the dev server (<code>xd start --pseudo</code>): every message in the source language, accented, longer and between brackets, whatever the catalogs.</p>"
     }
   },
   "I18nRuntimeOptions": {
@@ -68,7 +69,8 @@
       "catalogs": "<p>The translations of each other language, by id. A function is called again when one of <code>files</code> changes in the dev server. Without it the application speaks the source language only.</p>",
       "files": "<p>The files of each catalog, by language: the errors name them and the dev server watches them.</p>",
       "url": "<p><code>'prefix'</code>, the default: the first segment of the path tells the language, and each has its <code>index.html</code> with its <code>&lt;base href&gt;</code>; it needs a <code>base</code> of Vite that is a path or a URL. <code>'none'</code>: the same URLs and one <code>index.html</code> for every language.</p>",
-      "missing": "<p>What a message with no translation does: <code>'error'</code>, <code>'warning'</code>, the default, or <code>'ignore'</code>.</p>"
+      "missing": "<p>What a message with no translation does: <code>'error'</code>, <code>'warning'</code>, the default, or <code>'ignore'</code>.</p>",
+      "pseudo": "<p>Shows the interface before its translations, for the dev server (<code>xd start --pseudo</code>): every message in the source language, accented, longer and between brackets, whatever the catalogs.</p>"
     }
   },
   "I18nRuntimeCatalogs": {

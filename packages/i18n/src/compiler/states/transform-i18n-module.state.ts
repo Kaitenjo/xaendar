@@ -7,6 +7,7 @@ import { readCatalogOptions } from '../utils/catalog-options/catalog-options.uti
 import { writeCodeLookup } from '../utils/code-lookup/code-lookup.utils';
 import { findCodeMessages } from '../utils/code-messages/code-messages.utils';
 import { writeCodeTranslation } from '../utils/code-translation/code-translation.utils';
+import { findPseudoTranslation } from '../utils/pseudo/pseudo.utils';
 import { checkTranslations, findTranslation, parseTranslation } from '../utils/translation-lookup/translation-lookup.utils';
 
 /**
@@ -34,6 +35,7 @@ const CHOICE_LOOKUP = '_translateChoice';
  * one of a template does. The import of `msg` stays where it is, which the bundler drops once nothing uses it.
  *
  * Without options, in a project that depends on the package alone, every module is left alone.
+ * With `pseudo` each message is translated from its own text (see `toPseudoMessage`), whatever the catalog.
  *
  * With the options of a build holding every locale (`mode: 'runtime'`) the messages are checked against every catalog and
  * looked up while the page runs (see `lookUpMessages`).
@@ -57,8 +59,8 @@ export const transformI18nModule: ExtensionModuleTransformFunction = ({ code, fi
     return lookUpMessages(sites, code, fileName, read, report);
   }
 
-  const { locale, catalog, missing } = read;
-  if (!catalog) {
+  const { locale, catalog, missing, pseudo } = read;
+  if (!catalog && !pseudo) {
     return undefined;
   }
 
@@ -66,7 +68,7 @@ export const transformI18nModule: ExtensionModuleTransformFunction = ({ code, fi
   let replaced = false;
   for (let i = 0; i < sites.length; i++) {
     const site = sites[i];
-    const translation = findTranslation(site.message, { locale, catalog, missing }, 'code', report);
+    const translation = pseudo ? findPseudoTranslation(site.message) : findTranslation(site.message, { locale, catalog: catalog!, missing }, 'code', report);
     if (translation !== undefined) {
       const { start, end } = site.span;
       // Where a statement starts with it, a `;` keeps the statement before from going on with the template literal or the call

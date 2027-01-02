@@ -303,6 +303,21 @@ describe('readLocaleOptions()', () => {
     expect(() => readLocaleOptions('de')).toThrow(/is not a language of the project/);
   });
 
+  it('shows the source language written to try the interface with --pseudo, reading no catalog', () => {
+    const i18n = { sourceLocale: 'en', locales: { it: 'locale/broken.json' } };
+    configure({ name: 'app', i18n });
+    writeFileSync(join(projectDir, 'locale/broken.json'), '{');
+
+    expect(readLocaleOptions(undefined, true)).toEqual({ locale: 'en', pseudo: true });
+    expect(() => readLocaleOptions('it', true)).toThrow(/^--locale it: --pseudo shows the messages of the source language/);
+
+    configure({ name: 'app', i18n: { ...i18n, mode: 'runtime', url: 'none' } });
+    expect(readLocaleOptions(undefined, true)).toEqual({ mode: 'runtime', sourceLocale: 'en', catalogs: { it: {} }, url: 'none', pseudo: true });
+
+    configure({ name: 'app' });
+    expect(() => readLocaleOptions(undefined, true)).toThrow(/^--pseudo: xaendar.json has no i18n section/);
+  });
+
   it('gives every language in the mode runtime, refusing one asked for', () => {
     configure({ name: 'app', i18n: { mode: 'runtime', sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } } });
 

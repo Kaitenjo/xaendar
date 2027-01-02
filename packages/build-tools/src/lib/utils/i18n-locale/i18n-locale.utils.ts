@@ -35,6 +35,6 @@ export function reloadLocaleCatalog(state: Pick<XaendarPluginState, 'i18n' | 'ex
  * @param i18n - The `i18n` option of the plugin.
  * @returns The options, by the name of the extension.
  */
-function toExtensionOptions({ locale, catalog, missing }: I18nBuildOptions): Readonly<Record<string, unknown>> {
-  return { [I18N_EXTENSION_NAME]: { locale, ...(catalog && { catalog: typeof catalog === 'function' ? catalog() : catalog }), ...(missing && { missing }) } };
+function toExtensionOptions({ locale, catalog, missing, pseudo }: I18nBuildOptions): Readonly<Record<string, unknown>> {
+  return { [I18N_EXTENSION_NAME]: { locale, ...(catalog && { catalog: typeof catalog === 'function' ? catalog() : catalog }), ...(missing && { missing }), ...(pseudo && { pseudo }) } };
 }

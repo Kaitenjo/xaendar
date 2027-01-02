@@ -6133,7 +6133,7 @@
           "th3": "Description",
           "td1": "<code>xd new &lt;name&gt;</code>",
           "td2": "Creates a project and installs its dependencies; asks the format of the stylesheets without <code>--style</code>; with <code>--ssr</code>, the project renders its pages on the server; with <code>--routing</code>, it has the router, its routes and a first page. With <code>--i18n</code>, it is built once for each of its languages, with <code>--i18n runtime</code> once for them all.",
-          "td3": "Starts the Vite dev server with the Xaendar plugins. <code>--locale</code>: one language of a project with <code>i18n</code>.",
+          "td3": "Starts the Vite dev server with the Xaendar plugins. In a project with <code>i18n</code>, <code>--locale</code>: one of its languages; <code>--pseudo</code>: every message accented and between brackets, to try the interface before its translations.",
           "td4": "Builds the project with the Xaendar plugins, then its libraries; <code>--app</code> or <code>--libs</code> builds one of the two, the name of a library that library. With <code>i18n</code>, once for each language, into <code>dist/&lt;locale&gt;</code>; <code>--locale</code> builds one. With <code>\"mode\": \"runtime\"</code>, once for all the languages.",
           "td5": "<code>xd generate component &lt;name&gt;</code>, <code>xd g c</code>",
           "td6": "Creates a component folder, with a stylesheet in the format of <code>xaendar.json</code>.",
@@ -6585,7 +6585,7 @@
         "whyWhen": {
           "title": "Two modes, and when to choose each",
           "p1": "<strong>A build for each language</strong>, the default, gives the smallest pages: the bundle of <code>it</code> holds Italian text, with no catalog, no lookup and no code of the translation. Another language is another build at another URL, <code>/it/</code>, and changing language loads a page. Choose it when a visitor stays in one language, as on a site of contents.",
-          "p2": "<strong>Runtime</strong> is one build, and one process of the server, for every language: the language changes in place and the page keeps its state, what is written in a form included. Each page downloads the catalog of its language only, none for the source one, whose texts are in the code; a message costs more code than in the other mode, above all one whose elements a language writes in another order. Choose it for an application people work in, or when one process has to serve every language. See <em>Runtime mode</em> below.",
+          "p2": "<strong>Runtime</strong> is one build, and one process of the server, for every language: the language changes in place and the page keeps its state, what is written in a form included. Each page downloads the catalog of its language only, none for the source one, whose texts are in the code: a language has one catalog, for the whole application, so above about a thousand messages a build for each language is the better choice. A message costs more code than in the other mode, above all one whose elements a language writes in another order. Choose it for an application people work in, or when one process has to serve every language. See <em>Runtime mode</em> below.",
           "p4": "Messages, catalogs, checks and the editor are the same in both, so an application may change mode later: the sections below hold for both unless they name one.",
           "p3": "The package is optional. Without <code>@xaendar/i18n</code> in the dependencies of the project, <code>i18n</code> is an ordinary attribute, <code>@plural</code> and <code>@select</code> are unknown keywords, and the compiler holds no rule about messages: the whole syntax below is the <a href=\"/en/tools/compiler-extensions\">compiler extension</a> of the package."
         },
@@ -6634,7 +6634,8 @@
         },
         "develop": {
           "title": "Developing and starting a project",
-          "p1": "Without the runtime mode <code>xd start</code> serves one language at a time, the source one unless <code>--locale</code> gives another, at <code>/</code> with no prefix: restart it to see another language. <code>xd new --i18n</code> starts a project built in English and Italian, with the section of <code>xaendar.json</code>, the dependency, two empty catalogs and a first message in the root template; with <code>--ssr</code> the generated <code>server.ts</code> serves the languages too."
+          "p1": "Without the runtime mode <code>xd start</code> serves one language at a time, the source one unless <code>--locale</code> gives another, at <code>/</code> with no prefix: restart it to see another language. <code>xd new --i18n</code> starts a project built in English and Italian, with the section of <code>xaendar.json</code>, the dependency, two empty catalogs and a first message in the root template; with <code>--ssr</code> the generated <code>server.ts</code> serves the languages too.",
+          "p2": "<code>--pseudo</code> shows the interface before its translations, in both modes: every message with accented letters, a third longer, between brackets. A text that reads as usual is not marked, an attribute included; one without its last bracket is cut. It takes the messages as the code has them, with no catalog to extract or read; placeholders, elements and plurals keep working, and addresses stay as they are."
         },
         "serving": {
           "title": "Serving the languages",
@@ -8608,7 +8609,7 @@
       "fix": "Give one of the languages listed, or add the language to locales."
     },
     "✖  --locale it: xaendar.json has no i18n section, so the project is built in no language: add { \"i18n\": { \"sourceLocale\": \"en\", \"locales\": { \"it\": \"locale/messages.it.json\" } } }.": {
-      "cause": "--locale given to xd build, xd prerender or xd start in a project without the i18n section.",
+      "cause": "--locale given to xd build, xd prerender or xd start in a project without the i18n section. xd start --pseudo needs the section too.",
       "fix": "Add the section, or leave --locale out."
     },
     "✖  --locale it builds the application in one of its languages: the libraries of a workspace are built in none.": {

@@ -26,4 +26,10 @@ export type I18nBuildOptions = {
    * keeps it silently. A translation that is not valid always fails the build. Defaults to `'warning'`.
    */
   readonly missing?: 'error' | 'warning' | 'ignore';
+  /**
+   * Shows the interface before its translations, for the dev server: every message in the source locale, accented, longer
+   * and between brackets, so that a text that reads as usual is not marked and one without its last bracket is cut. The
+   * catalogs are not read.
+   */
+  readonly pseudo?: boolean;
 };

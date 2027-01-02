@@ -67,6 +67,13 @@ describe('startI18nRuntime()', () => {
     expect(i18nRuntime!.files.size).toBe(0);
   });
 
+  it('asks for the messages shown before their translations, the other locales staying', async () => {
+    const { i18nRuntime, extensionOptions } = await start({ catalogs: { it: {} }, pseudo: true });
+
+    expect(i18nRuntime!.locales).toEqual(['en', 'it']);
+    expect(extensionOptions).toMatchObject({ '@xaendar/i18n': { mode: 'runtime', pseudo: true } });
+  });
+
   it('fails for a catalog that cannot be compiled, naming its files, or its locale without one', async () => {
     await expect(start({ catalogs: { it: { hi: 'Ciao {' } }, files: { fr: ['fr.json'], it: [resolve('locale/ch.json'), 'locale/it.json'] } })).rejects.toThrow(/^Cannot read locale\/ch\.json, locale\/it\.json: .*hi/s);
     await expect(start({ catalogs: { it: { hi: 'Ciao {' } } })).rejects.toThrow('Cannot read the catalog of it: ');

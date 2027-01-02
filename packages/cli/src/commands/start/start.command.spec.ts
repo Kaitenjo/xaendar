@@ -86,6 +86,12 @@ describe('startCommand()', () => {
       expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, { locale: 'en', missing: 'error' }, true);
     });
 
+    it('shows the messages before their translations with --pseudo', async () => {
+      await startCommand().parseAsync(['--pseudo'], { from: 'user' });
+
+      expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, { locale: 'en', pseudo: true }, true);
+    });
+
     it('serves the language --locale names, with its catalog', async () => {
       await startCommand().parseAsync(['--locale', 'IT'], { from: 'user' });
 

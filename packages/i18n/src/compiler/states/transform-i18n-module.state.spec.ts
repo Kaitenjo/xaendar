@@ -357,6 +357,17 @@ describe('the transform of the messages of code for a build holding every locale
     expect(() => transform(code, { ...RUNTIME, catalogs: { fr: { a: 'Salut, {nom}' } } })).toThrow('is not valid');
   });
 
+  it('writes the messages accented and between brackets, with no lookup, to show them before their translations', () => {
+    const code = `${IMPORT}const result = msg\`Hello, ${'${name}'}!\`;`;
+
+    for (const options of [{ mode: 'runtime', sourceLocale: 'en', catalogs: { it: {} }, missing: 'error', pseudo: true }, { locale: 'en', pseudo: true }]) {
+      const { result, warnings } = transform(code, options);
+
+      expect(run(result!.code, { name: 'Ann' })).toBe('[Héllö, Ann!~~~]');
+      expect(warnings).toEqual([]);
+    }
+  });
+
   it('leaves a module without messages alone', () => {
     expect(transform(`${IMPORT}const a = 1;`, RUNTIME).result).toBeUndefined();
     expect(transform('const a = 1;', RUNTIME).result).toBeUndefined();

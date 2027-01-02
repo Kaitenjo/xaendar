@@ -262,19 +262,39 @@ export async function readBuildPlan(only?: string): Promise<LocaleBuildPlan | Ru
  * The dev server serves one language, at `/`; another is another start. In the mode `runtime` it serves them all (see
  * {@link toRuntimeOptions}).
  *
+ * With `--pseudo` it serves the source language written to try the interface before its translations, no catalog read: in the
+ * mode `runtime` the other languages are there, for their prefixes and their formats, with the same texts.
+ *
  * @param locale - The tag the user gave to `--locale`, if any.
+ * @param pseudo - Whether the user gave `--pseudo`.
  * @returns The option, `undefined` for a project without `i18n` (served as it always was).
  * @throws An {@link I18nCommandError} when the language is not one of the project, or one is asked for in a project without
- *   `i18n` or in the mode `runtime`; the function reading a catalog throws one when it cannot.
+ *   `i18n`, in the mode `runtime` or with `--pseudo`, or `--pseudo` is given to a project without `i18n`; the
+ *   function reading a catalog throws one when it cannot.
  */
-export function readLocaleOptions(locale?: string): XaendarPluginOptions['i18n'] {
+export function readLocaleOptions(locale?: string, pseudo = false): XaendarPluginOptions['i18n'] {
   const config = readI18nConfig(process.cwd());
   if (!config) {
     if (locale !== undefined) {
       throw new I18nCommandError(`--locale ${locale}: xaendar.json has no i18n section, so the project is served in no language: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.`);
     }
 
+    if (pseudo) {
+      throw new I18nCommandError('--pseudo: xaendar.json has no i18n section, so the project marks no message to show: add { "i18n": { "sourceLocale": "en" } }.');
+    }
+
     return undefined;
+  }
+
+  if (pseudo) {
+    if (locale !== undefined) {
+      throw new I18nCommandError(`--locale ${locale}: --pseudo shows the messages of the source language, whatever their translations: run the command with one of the two.`);
+    }
+
+    const { sourceLocale, locales, mode, url } = config;
+    return mode === 'runtime'
+      ? { mode, sourceLocale, catalogs: Object.fromEntries(Object.keys(locales).map(tag => [tag, {}])), url, pseudo }
+      : { locale: sourceLocale, pseudo };
   }
 
   if (config.mode === 'runtime') {

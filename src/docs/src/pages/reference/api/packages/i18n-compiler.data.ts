@@ -197,6 +197,7 @@ export const I18N_COMPILER_API: ApiPackage = {
   readonly locale: string;
   readonly catalog?: Readonly<Record<string, string>>;
   readonly missing?: MissingTranslation;
+  readonly pseudo?: boolean;
 };`,
       guides: ['tools/internationalization']
     },
@@ -209,6 +210,7 @@ export const I18N_COMPILER_API: ApiPackage = {
   readonly catalogs?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   readonly names?: Readonly<Record<string, string>>;
   readonly missing?: MissingTranslation;
+  readonly pseudo?: boolean;
 };`,
       guides: ['tools/internationalization']
     },

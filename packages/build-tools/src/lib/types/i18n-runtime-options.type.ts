@@ -40,4 +40,10 @@ export type I18nRuntimeOptions = {
    * What a message one of the catalogs has no translation for does, as in a build in one locale. Defaults to `'warning'`.
    */
   readonly missing?: I18nBuildOptions['missing'];
+  /**
+   * Shows the interface before its translations, for the dev server: every message in the source locale, accented, longer
+   * and between brackets, so that a text that reads as usual is not marked and one without its last bracket is cut. The
+   * catalogs are not read.
+   */
+  readonly pseudo?: boolean;
 };

@@ -6,12 +6,12 @@ import type { MissingTranslation } from '../../types/missing-translation.type';
 /**
  * The options the extension reads for a build in one locale.
  */
-const KNOWN = ['locale', 'catalog', 'missing'];
+const KNOWN = ['locale', 'catalog', 'missing', 'pseudo'];
 
 /**
  * The options the extension reads for a build holding every locale.
  */
-const RUNTIME_KNOWN = ['mode', 'sourceLocale', 'catalogs', 'names', 'missing'];
+const RUNTIME_KNOWN = ['mode', 'sourceLocale', 'catalogs', 'names', 'missing', 'pseudo'];
 
 /**
  * What `missing` can be.
@@ -32,7 +32,7 @@ const RUNTIME_EXAMPLE = "{ mode: 'runtime', sourceLocale: 'en', catalogs: { it: 
  * Checks the options of the extension for a compilation, which the compiler gives as they are written (`unknown`).
  *
  * @param options - What `CompileOptions.extensionOptions` holds for `@xaendar/i18n`.
- * @returns The options, `mode` telling which ones.
+ * @returns The options, `mode` telling which ones: with `pseudo` always the ones of a build in one locale, the source one.
  * @throws If they are not an object with a valid `locale`, a `catalog` of texts and a `missing` of the ones allowed, or
  *   with a `mode` of `'runtime'`, a valid `sourceLocale`, `catalogs` by locale and `names` by id, or name an option the
  *   extension does not read.
@@ -62,7 +62,7 @@ export function readCatalogOptions(options: unknown): I18nCatalogOptions {
  * @throws As {@link readCatalogOptions}.
  */
 function readBuildOptions(options: Readonly<Record<string, unknown>>): I18nBuildModeOptions {
-  const { locale, catalog, missing } = options;
+  const { locale, catalog, missing, pseudo } = options;
   assertKnown(options, KNOWN, EXAMPLE);
   assertLocale('locale', locale, EXAMPLE);
   if (catalog !== undefined && !isRecord(catalog)) {
@@ -70,7 +70,8 @@ function readBuildOptions(options: Readonly<Record<string, unknown>>): I18nBuild
   }
 
   assertMissing(missing, EXAMPLE);
-  return { locale, catalog: catalog as I18nBuildModeOptions['catalog'], missing };
+  assertPseudo(pseudo);
+  return { locale, catalog: catalog as I18nBuildModeOptions['catalog'], missing, pseudo };
 }
 
 /**
@@ -80,8 +81,8 @@ function readBuildOptions(options: Readonly<Record<string, unknown>>): I18nBuild
  * @returns The options.
  * @throws As {@link readCatalogOptions}.
  */
-function readRuntimeOptions(options: Readonly<Record<string, unknown>>): I18nRuntimeModeOptions {
-  const { sourceLocale, catalogs, names, missing } = options;
+function readRuntimeOptions(options: Readonly<Record<string, unknown>>): I18nCatalogOptions {
+  const { sourceLocale, catalogs, names, missing, pseudo } = options;
   assertKnown(options, RUNTIME_KNOWN, RUNTIME_EXAMPLE);
   assertLocale('sourceLocale', sourceLocale, RUNTIME_EXAMPLE);
   if (catalogs !== undefined) {
@@ -97,6 +98,11 @@ function readRuntimeOptions(options: Readonly<Record<string, unknown>>): I18nRun
   }
 
   assertMissing(missing, RUNTIME_EXAMPLE);
+  assertPseudo(pseudo);
+  if (pseudo) {
+    return { locale: sourceLocale, pseudo };
+  }
+
   return { mode: 'runtime', sourceLocale, catalogs: catalogs as I18nRuntimeModeOptions['catalogs'], names: names as I18nRuntimeModeOptions['names'], missing };
 }
 
@@ -126,6 +132,18 @@ function assertKnown(options: Readonly<Record<string, unknown>>, known: readonly
 function assertLocale(name: string, locale: unknown, example: string): asserts locale is string {
   if (typeof locale !== 'string' || !isLocale(locale)) {
     throw new Error(`The ${name} of @xaendar/i18n is a BCP 47 tag, a text such as 'it' or 'pt-BR': ${typeof locale === 'string' ? `"${locale}" is not one` : 'none is given'}, write ${example}`);
+  }
+}
+
+/**
+ * Fails for a `pseudo` that is neither `true` nor `false`.
+ *
+ * @param pseudo - The value of the option.
+ * @throws If it is given and is something else.
+ */
+function assertPseudo(pseudo: unknown): asserts pseudo is boolean | undefined {
+  if (pseudo !== undefined && typeof pseudo !== 'boolean') {
+    throw new Error('The pseudo of @xaendar/i18n is true, to show every message accented and between brackets, or false');
   }
 }
 

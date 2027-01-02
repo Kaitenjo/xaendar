@@ -48,6 +48,29 @@ function transformed(template: string, options: I18nCatalogOptions): ASTNode[] {
   return transformTemplate(template, parseTemplate(template, extensions), { extensions, extensionOptions: { [NAME]: options } });
 }
 
+describe('the messages shown before their translations', () => {
+  const template = '<label i18n="@@name">Name <input i18n.placeholder placeholder="Ann" /></label><a i18n.href="@@terms" href="/terms" i18n.title title="{ `Of ${ name() }` }">{ name() }</a>@plural (count(), \'items\') { @one { One item } @other { { count() } items } }';
+
+  it('are the ones of the template, whatever the catalog, with no warning', async () => {
+    const pseudo = await build(template, { locale: 'en', catalog: { name: '{' }, missing: 'error', pseudo: true });
+
+    expect(pseudo.diagnostics).toEqual([]);
+    for (const text of ['[Ñàmé ', '[Àññ~]', '[Öf ', '/terms', '[Öñé îtém~~~]', ' îtémš~~]']) {
+      expect(pseudo.client).toContain(text);
+      expect(pseudo.server).toContain(text);
+    }
+  });
+
+  it('are written in the code of a build holding every locale too, with no lookup', async () => {
+    const runtime = await build(template, { mode: 'runtime', sourceLocale: 'en', catalogs: { it: {} }, missing: 'error', pseudo: true });
+    const single = await build(template, { locale: 'en', pseudo: true });
+
+    expect(runtime.diagnostics).toEqual([]);
+    expect(runtime.client).toBe(single.client);
+    expect(runtime.server).toBe(single.server);
+  });
+});
+
 describe('the transform of the i18n extension', () => {
   describe('the content of an element', () => {
     it('is the translated text', async () => {

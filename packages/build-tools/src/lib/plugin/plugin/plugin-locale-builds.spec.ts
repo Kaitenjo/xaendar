@@ -110,6 +110,13 @@ async function buildLocale(i18n: NonNullable<XaendarPluginOptions['i18n']>, base
 }
 
 describe('the builds of a project in two locales', () => {
+  it('shows the messages before their translations with `pseudo`', async () => {
+    const { code } = await buildLocale({ locale: 'en', pseudo: true }, '/');
+
+    expect(code).toContain('[Héllö~~]');
+    expect(code).toContain('[Màñý îtémš~~~~]');
+  });
+
   it('writes the messages of each locale into its bundle, its lang, its dir and its base into its index.html', async () => {
     const english = await buildLocale({ locale: 'en' }, '/en/');
     const arabic = await buildLocale({ locale: 'ar', catalog: { 'home.greeting': 'مرحبا', cart: '{INTERPOLATION, plural, one {عنصر واحد} other {عناصر كثيرة}}' } }, '/ar/');

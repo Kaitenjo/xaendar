@@ -183,6 +183,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '  readonly catalog?: Readonly<Record<string, string>> | (() => Readonly<Record<string, string>>);',
         '  readonly files?: readonly string[];',
         '  readonly missing?: \'error\' | \'warning\' | \'ignore\';',
+        '  readonly pseudo?: boolean;',
         '};'
       ].join('\n'),
       members: [
@@ -205,6 +206,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           name: 'missing',
           group: 'options',
           signature: 'readonly missing?: \'error\' | \'warning\' | \'ignore\''
+        },
+        {
+          name: 'pseudo',
+          group: 'options',
+          signature: 'readonly pseudo?: boolean'
         }
       ],
       guides: ['tools/internationalization', 'tools/compiler-extensions']
@@ -219,6 +225,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
   readonly files?: Readonly<Record<string, readonly string[]>>;
   readonly url?: 'prefix' | 'none';
   readonly missing?: 'error' | 'warning' | 'ignore';
+  readonly pseudo?: boolean;
 };`,
       members: [
         { name: 'mode', group: 'options', signature: 'readonly mode: \'runtime\'' },
@@ -226,7 +233,8 @@ export const BUILD_TOOLS_API: ApiPackage = {
         { name: 'catalogs', group: 'options', signature: 'readonly catalogs?: I18nRuntimeCatalogs | (() => I18nRuntimeCatalogs)' },
         { name: 'files', group: 'options', signature: 'readonly files?: Readonly<Record<string, readonly string[]>>' },
         { name: 'url', group: 'options', signature: 'readonly url?: \'prefix\' | \'none\'' },
-        { name: 'missing', group: 'options', signature: 'readonly missing?: \'error\' | \'warning\' | \'ignore\'' }
+        { name: 'missing', group: 'options', signature: 'readonly missing?: \'error\' | \'warning\' | \'ignore\'' },
+        { name: 'pseudo', group: 'options', signature: 'readonly pseudo?: boolean' }
       ],
       guides: ['tools/internationalization']
     },

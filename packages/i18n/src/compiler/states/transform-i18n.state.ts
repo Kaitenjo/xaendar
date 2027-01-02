@@ -6,6 +6,7 @@ import { readCatalogOptions } from '../utils/catalog-options/catalog-options.uti
 import { orderBranches } from '../utils/i18n-block/i18n-block.utils';
 import { collectMessageSites, findMarkedAttribute } from '../utils/message-extraction/message-extraction.utils';
 import { parseMessage } from '../utils/message-parser/message-parser.utils';
+import { findPseudoTranslation } from '../utils/pseudo/pseudo.utils';
 import { translateAtRuntime } from '../utils/runtime-translation/runtime-translation.utils';
 import { writeTemplateLiteral } from '../utils/template-literal/template-literal.utils';
 import { assertNoTemplateMsg } from '../utils/template-msg/template-msg.utils';
@@ -35,6 +36,7 @@ import { buildTranslationNodes } from '../utils/translation-nodes/translation-no
  * code point at what the template writes.
  *
  * Without options, in a project that depends on the package alone, the template is the one written.
+ * With `pseudo` each message is translated from its own text (see `toPseudoMessage`), whatever the catalog.
  *
  * With the options of a build holding every locale (`mode: 'runtime'`) the template is not translated: its messages are
  * checked against every catalog and looked up while the page runs, in the locale of the application (see
@@ -60,15 +62,17 @@ export const transformI18n: ExtensionTransformFunction = (ast, { options, report
     return ast;
   }
 
-  const { locale, catalog, missing } = read;
+  const { locale, catalog, missing, pseudo } = read;
   for (let i = 0; i < sites.length; i++) {
     const site = sites[i];
-    const { message } = site;
+    const { message, owner } = site;
     if (message.kind === 'plural') {
-      (site.owner as ExtensionNode).data.locale = locale;
+      (owner as ExtensionNode).data.locale = locale;
     }
 
-    const translation = catalog && findTranslation(message, { locale, catalog, missing }, 'template', report);
+    const translation = pseudo
+      ? findPseudoTranslation(message, getTagName(site))
+      : catalog && findTranslation(message, { locale, catalog, missing }, 'template', report);
     if (translation !== undefined) {
       translate(site, translation, locale);
     } else if (message.kind === 'attribute') {
@@ -89,7 +93,7 @@ export const transformI18n: ExtensionTransformFunction = (ast, { options, report
  */
 function translate(site: MessageSite, translation: string, locale: string): void {
   const { message, owner, nodes } = site;
-  const parsed = parseTranslation(message, translation, locale, message.kind === 'attribute' ? (owner as ElementNode).tagName : undefined);
+  const parsed = parseTranslation(message, translation, locale, getTagName(site));
   if (message.kind === 'attribute') {
     writeAttribute(site, parsed);
   } else if (message.kind === 'text') {
@@ -99,6 +103,16 @@ function translate(site: MessageSite, translation: string, locale: string): void
   } else {
     translateBlock(owner as ExtensionNode, parsed[0] as MessageChoice, nodes);
   }
+}
+
+/**
+ * Gives the tag name of the element whose attribute a message is.
+ *
+ * @param site - The message and what holds it.
+ * @returns The tag name, `undefined` for a message that is no attribute.
+ */
+function getTagName({ message, owner }: MessageSite): string | undefined {
+  return message.kind === 'attribute' ? (owner as ElementNode).tagName : undefined;
 }
 
 /**

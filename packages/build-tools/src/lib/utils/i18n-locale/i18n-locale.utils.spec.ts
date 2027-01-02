@@ -10,6 +10,10 @@ describe('createLocaleState()', () => {
     expect(createLocaleState({ locale: 'en' }).extensionOptions).toStrictEqual({ '@xaendar/i18n': { locale: 'en' } });
   });
 
+  it('asks for the messages shown before their translations', () => {
+    expect(createLocaleState({ locale: 'en', pseudo: true }).extensionOptions).toStrictEqual({ '@xaendar/i18n': { locale: 'en', pseudo: true } });
+  });
+
   it('follows the files of a catalog, which is read again when one changes, the one before staying when it cannot be', () => {
     const catalog = vi.fn(() => ({ a: 'b' })).mockReturnValueOnce({ a: 'a' });
     const state = createLocaleState({ locale: 'it', catalog, files: ['locale/ch.json', 'locale/it.json'] });

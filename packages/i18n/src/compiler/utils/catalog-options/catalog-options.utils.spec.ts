@@ -18,6 +18,13 @@ describe('readCatalogOptions', () => {
     expect(() => readCatalogOptions(options)).toThrow('The locale of @xaendar/i18n is a BCP 47 tag');
   });
 
+  it('reads the options showing the messages before their translations as the ones of a build in the source locale', () => {
+    expect(readCatalogOptions({ locale: 'en', pseudo: true })).toEqual({ locale: 'en', pseudo: true });
+    expect(readCatalogOptions({ mode: 'runtime', sourceLocale: 'en', catalogs: { it: {} }, pseudo: true })).toEqual({ locale: 'en', pseudo: true });
+    expect(readCatalogOptions({ mode: 'runtime', sourceLocale: 'en', pseudo: false })).toEqual({ mode: 'runtime', sourceLocale: 'en' });
+    expect(() => readCatalogOptions({ locale: 'en', pseudo: 'yes' })).toThrow('The pseudo of @xaendar/i18n is true');
+  });
+
   it('rejects a catalog that is not an object', () => {
     for (const catalog of [null, 'x', ['a'], 1]) {
       expect(() => readCatalogOptions({ locale: 'it', catalog })).toThrow('The catalog of @xaendar/i18n is an object holding the translation of each message by its id');

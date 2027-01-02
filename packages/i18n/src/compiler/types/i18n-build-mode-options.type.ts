@@ -25,4 +25,9 @@ export type I18nBuildModeOptions = {
    * silently. A translation that is not valid is always an error. Defaults to `'warning'`.
    */
   readonly missing?: MissingTranslation;
+  /**
+   * Shows the interface before its translations: every message is written from its own text, accented, longer and between
+   * brackets (see `toPseudoMessage`), and `catalog` and `missing` are not read. The `locale` is the one of the source.
+   */
+  readonly pseudo?: boolean;
 };

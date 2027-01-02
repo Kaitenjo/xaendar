@@ -104,7 +104,7 @@ function applyCatalogs(state: Pick<XaendarPluginState, 'extensionOptions'>, runt
   }
 
   runtime.catalogs = compiled;
-  state.extensionOptions = { ...state.extensionOptions, [I18N_EXTENSION_NAME]: { mode: 'runtime', sourceLocale, catalogs, names, missing: options.missing } };
+  state.extensionOptions = { ...state.extensionOptions, [I18N_EXTENSION_NAME]: { mode: 'runtime', sourceLocale, catalogs, names, missing: options.missing, ...(options.pseudo && { pseudo: true }) } };
 }
 
 /**
