@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getBasePath } from './base-path.util';
+import { getBasePath, getBaseRedirect } from './base-path.util';
 
 describe('getBasePath()', () => {
   it('gives the folder of the first <base href> of the template, encoded as the path of a request', () => {
@@ -14,5 +14,13 @@ describe('getBasePath()', () => {
     expect(getBasePath('<base href="/shop">')).toBe('/');
     expect(getBasePath('<base href="http://[">')).toBe('/');
     expect(getBasePath('<base href="data:text/plain,shop">')).toBe('/');
+  });
+});
+
+describe('getBaseRedirect()', () => {
+  it('leads the folder without its slash to the one with it, with its query string, and no other path', () => {
+    expect(getBaseRedirect('/shop', '?a=1', '/shop/')).toBe('/shop/?a=1');
+    expect(getBaseRedirect('/shop/', '', '/shop/')).toBeUndefined();
+    expect(getBaseRedirect('/shopping', '', '/shop/')).toBeUndefined();
   });
 });

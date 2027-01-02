@@ -1,5 +1,6 @@
 export * from './array/array.util';
 export * from './case/case.util';
+export * from './cloudflare-handler/cloudflare-handler.util';
 export * from './cookie/cookie.util';
 export * from './early-hints/early-hints.util';
 export * from './failed-page/failed-page.util';

@@ -62,7 +62,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | Package | Target | `@xaendar/*` dependencies | Role |
 | --- | --- | --- | --- |
 | `types` | browser | — | shared TS utility types |
-| `common` | browser; entry `@xaendar/common/node` for Node | — | utilities for packages and applications (`Stack`, `SmallSet`, object, array, case and string helpers, `toSameOriginPath`); its entry for Node, the server of an application rendered on the server (`createRequestHandler`, `startServer`, `getBasePath`) |
+| `common` | browser; entry `@xaendar/common/node` for Node | — | utilities for packages and applications (`Stack`, `SmallSet`, object, array, case and string helpers, `toSameOriginPath`), `createCloudflareHandler` rendering the pages on a Cloudflare Worker; its entry for Node, the server of an application rendered on the server (`createRequestHandler`, `startServer`, `getBasePath`) |
 | `internals` | browser | — | logic several packages apply alike (styling and HTML rules, key events, models, custom element names, host directive checks); not a public API |
 | `signals` | browser | types; common for development (its functions are compiled in) | TC39 Signals polyfill (`loadSignals()`) |
 | `reactivity` | browser | signals, types | `signal`, `computed`, `effect`, `watch`, `until`, `untracked`, `resource`, `debounced`, `throttled` and the signals of events, observables and streams (`from…`): the TC39 signals read by calling them, with the components and without |

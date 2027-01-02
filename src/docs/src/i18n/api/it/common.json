@@ -298,6 +298,25 @@
       }
     }
   },
+  "createCloudflareHandler": {
+    "summary": "Crea il <code>fetch</code> di un Worker di Cloudflare che renderizza le pagine di un’applicazione, da ciò che ha scritto <code>xd build</code>.",
+    "description": "<p>Risponde alle pagine con le regole di <a href=\"/it/reference/api/common/node/createRequestHandler\"><code>createRequestHandler()</code></a>: sotto il <code>&lt;base href&gt;</code> del template, con lo status, gli header e il redirect della pagina, e le sue parti man mano che sono pronte. Una pagina che fallisce viene scritta in console con il suo path, e la risposta è <code>fallback</code> con un <code>500</code>; la promise della funzione non viene mai rifiutata. I file di <code>dist/client</code> li serve direttamente Cloudflare, quindi il path di un file che manca nella build (<code>.js</code>, <code>.css</code>…) è un <code>404</code>.</p><p>Lancia un errore, quindi il Worker non parte, per un template senza <code>&lt;!--xd-ssr--&gt;</code>. Non sceglie la lingua di una pagina: un’applicazione con <code>i18n</code> ha bisogno del <code>server.ts</code> di <code>xd new --ssr</code>, e con <code>\"url\": \"none\"</code>, con cui il Worker parte, le sue pagine ricevono un <code>500</code> che lo dice. La configurazione del Worker è in <a href=\"/it/tools/ssr/deployment\">Build e deploy</a>.</p>",
+    "usage": {
+      "worker": {
+        "title": "Renderizzare le pagine su Cloudflare Workers",
+        "body": "<p>Il file indicato dal <code>main</code> di <code>wrangler.jsonc</code>, accanto a <code>dist</code>. Rispondi a un path tuo, per esempio quello di un’API, prima di chiamare l’handler.</p>"
+      }
+    }
+  },
+  "CloudflareHandlerOptions": {
+    "summary": "Le opzioni di <code>createCloudflareHandler</code>: ciò che <code>xd build</code> ha scritto per il server e la pagina di un errore.",
+    "description": "<p>L’argomento di <a href=\"/it/reference/api/common/createCloudflareHandler\"><code>createCloudflareHandler()</code></a>.</p>",
+    "members": {
+      "render": "<p>La funzione esportata da <code>src/entry-server.ts</code>, importata da <code>dist/server/entry-server.js</code>. Riceve il path della pagina con la sua query string e la <code>Request</code> come la dà Cloudflare.</p>",
+      "template": "<p>Il testo di <code>dist/server/index.html</code>, in cui vengono scritte le pagine.</p>",
+      "fallback": "<p>L’HTML scritto al posto di <code>&lt;!--xd-ssr--&gt;</code>, con un <code>500</code>, quando una pagina non si renderizza: il componente radice senza contenuto, che il browser renderizza.</p>"
+    }
+  },
   "getEarlyHints": {
     "summary": "Legge, dal template di un’applicazione, i file che ogni pagina carica, come header <code>Link</code> di una risposta <code>103 Early Hints</code>.",
     "description": "<p>Sono i fogli di stile, gli script modulo e i preload (<code>preload</code>, <code>modulepreload</code>) del template, nel loro ordine, ognuno una volta. Quelli con un URL relativo restano fuori, perché un browser li risolve rispetto all’URL della richiesta e non al <code>&lt;base href&gt;</code>, e così i fogli di stile con un <code>media</code>. Il template è lo stesso per ogni richiesta: leggili una volta, all’avvio del server.</p>",

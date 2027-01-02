@@ -1,4 +1,4 @@
-import { EARLY_HINTS } from '../../../tools/ssr/deployment/deployment.snippets';
+import { CLOUDFLARE_WORKER, EARLY_HINTS } from '../../../tools/ssr/deployment/deployment.snippets';
 import { STREAM_FETCH, STREAM_SERVER } from '../../../tools/ssr/streaming/streaming.snippets';
 import type { ApiPackage } from '../api.data';
 import { ENTRIES, GET_OR_INSERT_COMPUTED, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, READ_COOKIE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
@@ -296,6 +296,23 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       signature: 'function streamPageTemplate(template: string, outlet: string, page: RenderedPage): ReadableStream<Uint8Array<ArrayBuffer>>',
       usage: [{ key: 'serving', snippets: [STREAM_SERVER, STREAM_FETCH] }],
       guides: ['tools/ssr/streaming', 'tools/ssr/deployment']
+    },
+    {
+      name: 'createCloudflareHandler',
+      kind: 'function',
+      signature: 'function createCloudflareHandler(options: CloudflareHandlerOptions): (request: Request) => Promise<Response>',
+      usage: [{ key: 'worker', snippets: [CLOUDFLARE_WORKER] }],
+      guides: ['tools/ssr/deployment']
+    },
+    {
+      name: 'CloudflareHandlerOptions',
+      kind: 'type',
+      signature: 'type CloudflareHandlerOptions = {\n  readonly render: (url: string, request: Request) => string | RenderedPage | Promise<string | RenderedPage>;\n  readonly template: string;\n  readonly fallback: string;\n};',
+      members: [
+        { name: 'render', group: 'properties', signature: 'readonly render: (url: string, request: Request) => string | RenderedPage | Promise<string | RenderedPage>' },
+        { name: 'template', group: 'properties', signature: 'readonly template: string' },
+        { name: 'fallback', group: 'properties', signature: 'readonly fallback: string' }
+      ]
     },
     {
       name: 'getEarlyHints',

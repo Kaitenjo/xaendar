@@ -2,14 +2,14 @@ import { readFile } from 'node:fs/promises';
 import type { IncomingHttpHeaders } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { getBasePath, getBaseRedirect } from '../../utils/base-path/base-path.util';
 import { readCookie } from '../../utils/cookie/cookie.util';
 import { _readFailedPageCookies } from '../../utils/failed-page/failed-page.util';
 import { matchLocale, negotiateLocale } from '../../utils/locale/locale.util';
+import { OUTLET } from '../../utils/page-answer/page-answer.util';
 import { type RenderedPage, toPageRequest } from '../../utils/rendered-page/rendered-page.util';
-import { getBasePath } from '../base-path/base-path.util';
 import { toFileKey } from '../build-file/build-file.util';
 import { FailedPage } from '../failed-page/failed-page.model';
-import { OUTLET } from '../page-answer/page-answer.util';
 import type { Destination, PageRenderer, PageTarget, RenderLocale, Site } from '../types/destination.type';
 import type { LocaleManifest } from '../types/locale-manifest.type';
 import type { PrerenderManifest } from '../types/prerender-manifest.type';
@@ -132,7 +132,8 @@ function createLocaleFinder(dist: string, manifest: LocaleManifest): Destination
  * @returns The redirect, `undefined` for any other path.
  */
 function redirectToBase(pathname: string, search: string, base: string): Destination | undefined {
-  return `${pathname}/` === base ? { status: 308, headers: { Location: `${base}${search}` } } : undefined;
+  const location = getBaseRedirect(pathname, search, base);
+  return location === undefined ? undefined : { status: 308, headers: { Location: location } };
 }
 
 /**
@@ -166,7 +167,7 @@ function findLocale(pathname: string, { base, locales }: LocaleManifest): string
 }
 
 /**
- * Reads what the server answers with from a build: the templates of its pages, the copies of `index.html` `xd build` writes into
+ * Reads what the server answers with from a build: the templates of its pages, the `index.html` `xd build` moves into
  * the build of the server, and the pages `xd prerender` wrote, none when the build ran again since.
  *
  * @param dist - The folder holding `client` and `server`.
@@ -183,7 +184,7 @@ async function createSite(dist: string, prefix: string, folders: readonly string
     let path = join(serverDir, folder, 'index.html');
     let template = await readIfPresent(path);
     if (!template) {
-      // The index.html of a build without the copy (Vite alone), which holds no page prerendered
+      // The index.html of a build which did not move it (Vite alone), which holds no page prerendered
       path = join(clientDir, folder, 'index.html');
       template = await readFile(path);
     }

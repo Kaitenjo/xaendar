@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["common"],
+  "en": "An application rendered on the server runs on Cloudflare Workers: `createCloudflareHandler({ render, template, fallback })` of `@xaendar/common` gives the `fetch` of the Worker from what `xd build` wrote, with the rules of `server.ts` for the status, the headers, the redirects, the streaming and the page of a failure. An application with `i18n` still needs `server.ts`.",
+  "it": "Un'applicazione renderizzata sul server funziona su Cloudflare Workers: `createCloudflareHandler({ render, template, fallback })` di `@xaendar/common` dà il `fetch` del Worker da ciò che ha scritto `xd build`, con le regole di `server.ts` per lo status, gli header, i redirect, lo streaming e la pagina di un errore. Un'applicazione con `i18n` ha ancora bisogno di `server.ts`."
+}

@@ -2,41 +2,9 @@ import { type FileHandle, open, readFile, realpath } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { decodePath } from '../../utils/content-type/content-type.util';
 import { parseByteRange } from '../byte-range/byte-range.util';
 import type { Site } from '../types/destination.type';
-
-/**
- * The content type of the files of a build, by extension in lower case: a path ending with one of them, `.html` aside, names a
- * file, missing when the build holds none, rather than a page.
- */
-export const CONTENT_TYPES: Readonly<Record<string, string>> = {
-  '.avif': 'image/avif',
-  '.css': 'text/css',
-  '.gif': 'image/gif',
-  '.html': 'text/html; charset=utf-8',
-  '.ico': 'image/x-icon',
-  '.jpeg': 'image/jpeg',
-  '.jpg': 'image/jpeg',
-  '.js': 'text/javascript',
-  '.json': 'application/json',
-  '.map': 'application/json',
-  '.mjs': 'text/javascript',
-  '.mp3': 'audio/mpeg',
-  '.mp4': 'video/mp4',
-  '.otf': 'font/otf',
-  '.pdf': 'application/pdf',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.ttf': 'font/ttf',
-  '.txt': 'text/plain; charset=utf-8',
-  '.wasm': 'application/wasm',
-  '.webm': 'video/webm',
-  '.webmanifest': 'application/manifest+json',
-  '.webp': 'image/webp',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.xml': 'application/xml'
-};
 
 /**
  * A file of a build, open: who asked for it closes it.
@@ -55,20 +23,6 @@ export type BuildFile = {
  * cannot tell that the file is missing (no file descriptor left, no permission).
  */
 const NO_FILE_CODES: ReadonlySet<string | undefined> = new Set(['ENOENT', 'ENOTDIR', 'EISDIR', 'ELOOP', 'ENAMETOOLONG', 'EINVAL', 'ERR_INVALID_ARG_VALUE']);
-
-/**
- * Decodes the path of a request, which may hold any character of a name encoded (`/logo%2Esvg`).
- *
- * @param pathname - The path, encoded.
- * @returns The path decoded, or as it is when it cannot be (`/100%.txt`).
- */
-export function decodePath(pathname: string): string {
-  try {
-    return decodeURIComponent(pathname);
-  } catch {
-    return pathname;
-  }
-}
 
 /**
  * Opens the file of the build of the browser a path names, never one outside of the build: one its path reaches going up (an

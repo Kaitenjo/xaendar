@@ -3,7 +3,7 @@
 @import { DocsCalloutComponent } from '../../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../../ui/docs-code/docs-code.xd.component.ts'
 @import { SERVER_CONFIG } from '../../../reference/api/packages/router.snippets.ts'
-@import { BASE_FOLDER, EARLY_HINTS, SERVER, SSR_VITE_CONFIG } from './deployment.snippets.ts'
+@import { BASE_FOLDER, CLOUDFLARE_WORKER, EARLY_HINTS, SERVER, SSR_VITE_CONFIG, WRANGLER_CONFIG } from './deployment.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.ssr.deployment.eyebrow') }
@@ -34,6 +34,19 @@
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p3") />
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p4") />
 <p @@htmlTranslation(key="pages.tools.ssr.deployment.production.p5") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.ssr.deployment.hosts.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.ssr.deployment.hosts.p1") />
+<docs-code snippet="tools/ssr-bun-deno.txt" />
+<p @@htmlTranslation(key="pages.tools.ssr.deployment.hosts.p2") />
+<docs-code snippet="{CLOUDFLARE_WORKER}" />
+<docs-code snippet="{WRANGLER_CONFIG}" />
+<p @@htmlTranslation(key="pages.tools.ssr.deployment.hosts.p3") />
+<docs-code snippet="tools/ssr-cloudflare.txt" />
+<p @@htmlTranslation(key="pages.tools.ssr.deployment.hosts.p4") />
+<p @@htmlTranslation(key="pages.tools.ssr.deployment.hosts.p5") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.ssr.deployment.folder.title') }

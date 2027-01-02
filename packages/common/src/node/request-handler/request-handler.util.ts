@@ -1,19 +1,15 @@
-import { extname } from 'node:path';
+import { CONTENT_TYPES, getExtension, isFileExtension } from '../../utils/content-type/content-type.util';
+import { createFailedPage, PAGE_CACHE_CONTROL, PAGE_REQUEST, reportFailedPage, reportPageRequest } from '../../utils/page-answer/page-answer.util';
 import { type RenderedPage, toRenderedPage } from '../../utils/rendered-page/rendered-page.util';
 import { toSameOriginPath } from '../../utils/url/url.util';
-import { CONTENT_TYPES, decodePath, openBuildFile, readPrerendered, sendBuildFile } from '../build-file/build-file.util';
+import { openBuildFile, readPrerendered, sendBuildFile } from '../build-file/build-file.util';
 import { createDestinationFinder } from '../destination/destination.util';
-import { answerPage, createFailedPage, reportFailedPage } from '../page-answer/page-answer.util';
+import { answerPage } from '../page-answer/page-answer.util';
 import { FailedPage } from '../failed-page/failed-page.model';
 import { createRequestQueue } from '../request-queue/request-queue.util';
 import type { Destination } from '../types/destination.type';
 import type { RequestHandlerOptions } from '../types/request-handler-options.type';
 import type { RequestHandler } from '../types/request-handler.type';
-
-/**
- * The header `@xaendar/http` marks with the requests a page sends to its site while the server renders it.
- */
-const PAGE_REQUEST = 'x-xaendar-page';
 
 /**
  * Creates the function answering the requests of an application rendered on the server, in production, from the folder `xd build`
@@ -28,7 +24,7 @@ const PAGE_REQUEST = 'x-xaendar-page';
  * again to a browser holding it unchanged (304).
  *
  * A page is rendered by the `render(url, request)` the entry built for the server exports, which gives its HTML or a
- * {@link RenderedPage}, in place of `<!--xd-ssr-->` in the template, the copy of `index.html` `xd build` writes into the build of the
+ * {@link RenderedPage}, in place of `<!--xd-ssr-->` in the template, the `index.html` `xd build` writes into the build of the
  * server (the `index.html` of the build of the browser without one, as in a build of Vite alone). `url` is the path of the
  * request with its query string, on the origin of any base it is resolved against. The pages are below the `<base href>` of the
  * template ({@link getBasePath}): with `/shop/`, `/shop` answers a redirect to `/shop/` (308) and the page of any other path is a
@@ -90,8 +86,7 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
       }
     }
 
-    // A file system may hold a name in any case: logo.SVG
-    const extension = extname(decodePath(pathname)).toLowerCase();
+    const extension = getExtension(pathname);
     let missing = 404;
     const file = await openBuildFile(site, pathname).catch((error: unknown) => {
       // The server cannot tell whether the build holds it: a page needs no file, and is rendered all the same
@@ -104,7 +99,7 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
       return;
     }
 
-    if (!target || (extension !== '.html' && Object.hasOwn(CONTENT_TYPES, extension))) {
+    if (!target || isFileExtension(extension)) {
       response.writeHead(missing).end();
       return;
     }
@@ -112,7 +107,7 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
     if (request.headers[PAGE_REQUEST] !== undefined) {
       // Anyone may write the header: no cache keeps the answer in place of the page
       response.writeHead(404, { 'Cache-Control': 'no-store' }).end();
-      console.error(`@xaendar/common: a page requested ${pathname}, which no API answers: the request reached the server of the pages, which answered it with a 404. Check its URL, the proxy in front of the server, and the origin ssr.origin or withServerOrigin() gives`);
+      reportPageRequest(pathname);
       return;
     }
 
@@ -121,8 +116,7 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
       return;
     }
 
-    // The page of this visitor alone, which their cookies may change, unless its route gives another Cache-Control
-    response.setHeader('Cache-Control', 'private, no-cache');
+    response.setHeader('Cache-Control', PAGE_CACHE_CONTROL);
     // A visitor leaving aborts the page and its requests
     const left = new AbortController();
     response.once('close', () => left.abort());
@@ -135,8 +129,8 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
       }
 
       const failed = error instanceof FailedPage ? error : undefined;
-      reportFailedPage(request, failed ? failed.error : error);
-      page = createFailedPage(target, fallback, failed?.cookies);
+      reportFailedPage(url, failed ? failed.error : error);
+      page = createFailedPage(fallback, failed?.cookies, target.locale?.locale);
     }
 
     answerPage(response, target, page, fallback);

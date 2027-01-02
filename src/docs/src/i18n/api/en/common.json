@@ -298,6 +298,25 @@
       }
     }
   },
+  "createCloudflareHandler": {
+    "summary": "Creates the <code>fetch</code> of a Cloudflare Worker rendering the pages of an application, from what <code>xd build</code> wrote.",
+    "description": "<p>It answers the pages with the rules of <a href=\"/en/reference/api/common/node/createRequestHandler\"><code>createRequestHandler()</code></a>: below the <code>&lt;base href&gt;</code> of the template, with the status, the headers and the redirect of the page, its parts as they are ready. A page that fails is written on the console with its path and answered with <code>fallback</code> and a <code>500</code>; the function never rejects. Cloudflare serves the files of <code>dist/client</code> by itself, so the path of a file the build does not hold (<code>.js</code>, <code>.css</code>…) is a <code>404</code>.</p><p>It throws, so that the Worker does not start, for a template without <code>&lt;!--xd-ssr--&gt;</code>. It does not choose the language of a page: an application with <code>i18n</code> needs the <code>server.ts</code> of <code>xd new --ssr</code>, and with <code>\"url\": \"none\"</code>, where the Worker starts, its pages are answered with a <code>500</code> telling so. See <a href=\"/en/tools/ssr/deployment\">Build and deployment</a> for the configuration of the Worker.</p>",
+    "usage": {
+      "worker": {
+        "title": "Rendering the pages on Cloudflare Workers",
+        "body": "<p>The file the <code>main</code> of <code>wrangler.jsonc</code> names, next to <code>dist</code>. Answer a path of your own, such as one of an API, before calling the handler.</p>"
+      }
+    }
+  },
+  "CloudflareHandlerOptions": {
+    "summary": "The options of <code>createCloudflareHandler</code>: what <code>xd build</code> wrote for the server and the page of a failure.",
+    "description": "<p>The argument of <a href=\"/en/reference/api/common/createCloudflareHandler\"><code>createCloudflareHandler()</code></a>.</p>",
+    "members": {
+      "render": "<p>The function <code>src/entry-server.ts</code> exports, imported from <code>dist/server/entry-server.js</code>. It gets the path of the page with its query string and the <code>Request</code> as Cloudflare gives it.</p>",
+      "template": "<p>The text of <code>dist/server/index.html</code>, which the pages are written into.</p>",
+      "fallback": "<p>The HTML written in place of <code>&lt;!--xd-ssr--&gt;</code>, with a <code>500</code>, when a page fails to render: the root component without content, which the browser renders.</p>"
+    }
+  },
   "getEarlyHints": {
     "summary": "Reads, from the template of an application, the files every page loads, as the <code>Link</code> headers of an answer <code>103 Early Hints</code>.",
     "description": "<p>They are the style sheets, the module scripts and the preloads (<code>preload</code>, <code>modulepreload</code>) of the template, in their order, each once. The ones with a relative URL are left out, since a browser resolves them against the URL of the request and not against the <code>&lt;base href&gt;</code>, and so are the style sheets with a <code>media</code>. The template is the same for every request: read them once, as the server starts.</p>",

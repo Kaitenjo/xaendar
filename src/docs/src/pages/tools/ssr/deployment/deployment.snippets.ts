@@ -30,6 +30,38 @@ startServer(server, Number(process.env.PORT ?? 3000));`
 };
 
 /**
+ * The snippet of the Cloudflare Worker rendering the pages, shown by the page tools/ssr/deployment and the API reference of common.
+ */
+export const CLOUDFLARE_WORKER: SourceFile = {
+  name: 'worker.js',
+  lang: 'ts',
+  code: `import { createCloudflareHandler } from '@xaendar/common';
+import { render } from './dist/server/entry-server.js';
+import template from './dist/server/index.html';
+
+export default {
+  fetch: createCloudflareHandler({ render, template, fallback: '<my-app-root></my-app-root>' })
+};`
+};
+
+/**
+ * The snippet of the configuration of the Cloudflare Worker, shown by the page tools/ssr/deployment.
+ */
+export const WRANGLER_CONFIG: SourceFile = {
+  name: 'wrangler.jsonc',
+  lang: 'json',
+  code: `{
+  "name": "my-app",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "dist/client",
+    "html_handling": "drop-trailing-slash"
+  }
+}`
+};
+
+/**
  * The snippet of what an application served below a folder declares, shown by the page tools/ssr/deployment.
  */
 export const BASE_FOLDER: SourceFile = {
