@@ -154,6 +154,36 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A warning: a tag with no hyphen that is no element, a mistyped name or a component written without its selector. The browser creates an unknown element, which renders only what it holds.
 - **Fix:** Write the selector of the component (<user-card>), after importing it, or the right name of the element. One some browser has and the compiler does not know yet goes in `customElements` of xaendar.json, which silences the warning, the one on its events too.
 
+### `"user-name" is not an input of UserCard. Did you mean "userName"? To write the attribute, use attr.user-name.`
+
+- **Cause:** A warning: an attribute on the tag of a component that resembles one of its inputs without being one. It is written on the element, where nothing reads it, and the input keeps its value.
+- **Fix:** Write the input with the name of its accessor, or its alias. An attribute meant for a stylesheet is written with attr., and the warning goes.
+
+### `"placehodler" is no attribute of <input>. Did you mean "placeholder"? To keep the name, use attr.placehodler.`
+
+- **Cause:** A warning: a mistyped attribute of an HTML element, which the browser ignores. Only a name resembling an attribute of that element is reported.
+- **Fix:** Correct the name. One meant for a stylesheet or a script is written with attr., or as a data-* attribute.
+
+### `"className" is no attribute of HTML: write class.`
+
+- **Cause:** A warning: an attribute named as in JSX, or as a property of the element: className, htmlFor, defaultValue, innerHTML. The ones differing by the case alone, as tabIndex, are read by HTML and not reported.
+- **Fix:** Write what the message says: the attribute of HTML, or the directive doing the same.
+
+### `"onClick" is no listener: write (click)="…".`
+
+- **Cause:** A warning: a listener written as in JSX. HTML reads it as its onclick attribute, whose text runs as a script: the methods of the component do not exist there.
+- **Fix:** Write the event between parentheses, (click)="save()".
+
+### `"v-if" is a directive of Vue, which does nothing here: write a block, @if (condition) { … }.`
+
+- **Cause:** A warning: a syntax of another framework, as v-if, v-for, ng-if, ngModel, or a binding of Vue, which the message tells by its name (":title" is written as in Vue). The browser gets it as an attribute it does not know.
+- **Fix:** Write the syntax of the templates the message gives.
+
+### `'click.stop' is not an event of <button>: a listener has no .stop. Write (click), and call $event.stopPropagation() in the method.`
+
+- **Cause:** A warning: a modifier other frameworks give a listener (.stop, .prevent, .once, .passive, .capture). The name is read whole, as the one of an event nothing dispatches, so the method is never called.
+- **Fix:** Listen to the event without the modifier and call the method of $event, or declare the listener in the class with @HostListener and its options.
+
 ### `[TypeChecker] [(value)] binds the input "value" and its event "valueChange", which XCounter does not both declare: declare a model with @Model, or an input and an event with these names.`
 
 - **Cause:** A two-way binding on a component or directive with no input of that name, or no event of change: an @Property without @Model, an aliased model bound by the name of its property, or a misspelled name.

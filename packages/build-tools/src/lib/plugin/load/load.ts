@@ -305,7 +305,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
       const { metadatas } = await resolveTemplateImports(importNodes, templateDir, cache);
       const lazy = await resolveTemplateImports(importNodes.filter(node => node.lazy), templateDir, cache);
       features = enableLazyTriggers(lazy.metadatas);
-      const warnings = getExportPartsWarnings(nodes, metadatas, undefined, extensions).concat(getTemplateLintWarnings(nodes, extensions, customElements));
+      const warnings = getExportPartsWarnings(nodes, metadatas, undefined, extensions).concat(getTemplateLintWarnings(nodes, metadatas, extensions, customElements));
       for (let i = 0; i < warnings.length; i++) {
         context.warn(escapeControls(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`));
       }

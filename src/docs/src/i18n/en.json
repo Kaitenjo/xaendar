@@ -3721,7 +3721,8 @@
           "td2": "Call <code>preventDefault()</code> or <code>stopPropagation()</code> on <code>$event</code> in the method. Key events, such as <code>(keydown.enter)</code>, are the only modifiers",
           "td3": "Each attribute with its name, <code>disabled=\"{ disabled() }\"</code>",
           "td4": "Pipes",
-          "td5": "Methods and computed signals"
+          "td5": "Methods and computed signals",
+          "td6": "Blocks (<code>@if</code>, <code>@for</code>), <code>(click)=\"save()\"</code>, <code>title=\"{ title() }\"</code> and the attributes of HTML (<code>class</code>, <code>for</code>). The build warns about each"
         }
       },
       "changelog": {
@@ -4316,6 +4317,10 @@
           "callout6": {
             "heading": "Classes are toggled on the element, not in directives",
             "body": "<code>class.name</code> and <code>part.name</code> cannot be written in the parentheses of a directive, which only bind its properties: write it on the element. A class or a part can be toggled at most once on an element, as an attribute can be bound once, except in different branches of the same condition."
+          },
+          "callout7": {
+            "heading": "A mistyped name",
+            "body": "A name that is close to an input of the component, or to an attribute of the HTML element, without being one gives a warning, in the build and in the editor: <code>user-name</code> for the input <code>userName</code>, <code>placehodler</code>. So does the syntax of another framework, such as <code>className</code>, <code>onClick</code> or <code>v-if</code>, and the message says what to write here. Any other name stays free for your stylesheets, and <code>attr.name</code> writes one of these on purpose, without the warning."
           }
         },
         "summary": {
@@ -4395,7 +4400,7 @@
           "li2": "<strong>The modifiers</strong> <code>alt</code>, <code>control</code>, <code>meta</code> and <code>shift</code> come before the key, in any order: <code>(keydown.control.shift.z)</code>. They must match exactly: <code>(keydown.enter)</code> is not called for Ctrl+Enter, nor <code>(keydown.control.s)</code> for Ctrl+Shift+S. A modifier that is the key itself does not count, so <code>(keydown.shift)</code> is called when Shift is pressed, and <code>(keydown.code.shiftleft)</code> when the left one is.",
           "li3": "<strong><code>code</code></strong>, among the modifiers, matches <code>event.code</code> instead of <code>event.key</code>: the place of the key on the keyboard, whatever it types. <code>(keydown.alt.code.digit1)</code> is Alt+1 on macOS too, where Alt+1 types <code>¡</code>, and <code>(keydown.code.keyw)</code> is the same key on a QWERTY and on an AZERTY keyboard.",
           "li4": "<strong>Only <code>keydown</code> and <code>keyup</code></strong> are read this way: any other name with a dot is the name of an event, as written. On a component, a key event wins over an <code>@Event</code> named like it.",
-          "p3": "<code>$event</code> is the <code>KeyboardEvent</code>, as for <code>(keydown)</code>. There are no other modifiers, such as <code>.prevent</code> or <code>.stop</code>: call <code>preventDefault()</code> or <code>stopPropagation()</code> on <code>$event</code> in the method, as <code>save</code> does in the example, so that Ctrl+S does not open the dialog saving the page.",
+          "p3": "<code>$event</code> is the <code>KeyboardEvent</code>, as for <code>(keydown)</code>. There are no other modifiers, such as <code>.prevent</code> or <code>.stop</code>: call <code>preventDefault()</code> or <code>stopPropagation()</code> on <code>$event</code> in the method, as <code>save</code> does in the example, so that Ctrl+S does not open the dialog saving the page. Written after an event, as in <code>(click.stop)</code> or <code>(keydown.prevent)</code>, they get a warning which says what to write.",
           "p4": "A key event costs what any listener costs: the compiler writes the test of the key into the event handler, a function of the module shared by every instance of the component, and the element keeps one listener. Key events of an element on the same event making the same call, one after the other among the listeners of that event, share one listener, which tests every key: in the example Enter, Ctrl+S and Cmd+S add one listener, not three. Different calls stay separate listeners, called in the order they are written, so that <code>stopImmediatePropagation()</code> and an exception behave as written.",
           "p5": "A modifier that does not exist, a missing key and a part written twice are compile errors, reported on the name of the event:",
           "p6": "The same names work in <code>@HostListener</code>, also after <code>window:</code> and <code>document:</code>: <code>@HostListener('document:keydown.escape')</code> closes a dialog wherever the focus is (see <a href=\"/en/components/host-bindings\">Host bindings</a>). On a page rendered on the server, the event contract records <code>keydown</code> and <code>keyup</code> before the hydration, and the event replayed keeps its key and its modifiers: the key events hear it as any other."
@@ -7245,6 +7250,30 @@
     "<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists. If browsers have it, list it in customElements of xaendar.json.": {
       "cause": "A warning: a tag with no hyphen that is no element, a mistyped name or a component written without its selector. The browser creates an unknown element, which renders only what it holds.",
       "fix": "Write the selector of the component (<user-card>), after importing it, or the right name of the element. List in customElements of xaendar.json an element some browser has and the compiler does not know yet: neither its tag nor its events are reported any more."
+    },
+    "\"user-name\" is not an input of UserCard. Did you mean \"userName\"? To write the attribute, use attr.user-name.": {
+      "cause": "A warning: an attribute on the tag of a component that resembles one of its inputs without being one. It is written on the element, where nothing reads it, and the input keeps its value.",
+      "fix": "Write the input with the name of its accessor, or its alias. An attribute meant for a stylesheet is written with attr., and the warning goes."
+    },
+    "\"placehodler\" is no attribute of <input>. Did you mean \"placeholder\"? To keep the name, use attr.placehodler.": {
+      "cause": "A warning: a mistyped attribute of an HTML element, which the browser ignores. Only a name resembling an attribute of that element is reported.",
+      "fix": "Correct the name. One meant for a stylesheet or a script is written with attr., or as a data-* attribute."
+    },
+    "\"className\" is no attribute of HTML: write class.": {
+      "cause": "A warning: an attribute named as in JSX, or as a property of the element: className, htmlFor, defaultValue, innerHTML. The ones differing by the case alone, as tabIndex, are read by HTML and not reported.",
+      "fix": "Write what the message says: the attribute of HTML, or the directive doing the same."
+    },
+    "\"onClick\" is no listener: write (click)=\"…\".": {
+      "cause": "A warning: a listener written as in JSX. HTML reads it as its onclick attribute, whose text runs as a script: the methods of the component do not exist there.",
+      "fix": "Write the event between parentheses, (click)=\"save()\"."
+    },
+    "\"v-if\" is a directive of Vue, which does nothing here: write a block, @if (condition) { … }.": {
+      "cause": "A warning: a syntax of another framework, as v-if, v-for, ng-if, ngModel, or a binding of Vue, which the message tells by its name (\":title\" is written as in Vue). The browser gets it as an attribute it does not know.",
+      "fix": "Write the syntax of the templates the message gives."
+    },
+    "'click.stop' is not an event of <button>: a listener has no .stop. Write (click), and call $event.stopPropagation() in the method.": {
+      "cause": "A warning: a modifier other frameworks give a listener (.stop, .prevent, .once, .passive, .capture). The name is read whole, as the one of an event nothing dispatches, so the method is never called.",
+      "fix": "Listen to the event without the modifier and call the method of $event, or declare the listener in the class with @HostListener and its options."
     },
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "A <style> or a <script> in a template, anywhere, in an <svg> or in a standard <template> too.",

@@ -800,7 +800,7 @@ version and installs them with its package manager.
 
 - The templates, in the compiler and the language service, so that the build and the editor report them without ESLint:
   a signal or a function left without its call (error), a `{ }` beside a text in an attribute, a listener only reading a
-  signal, `track $index` on rows with a field (warnings).
+  signal, `track $index` on rows with a field, a mistyped input or attribute, a syntax of another framework (warnings).
 - The TypeScript code, in `@xaendar/eslint-plugin`: `no-signal-mutation`, `no-read-after-await`, `no-write-in-computed`,
   `no-self-write`, `no-read-at-creation`, `no-uncalled-signal`, `require-untracked`, `no-unsafe-html`, `no-unsafe-url`,
   `require-owner`, `no-nested-effect`.

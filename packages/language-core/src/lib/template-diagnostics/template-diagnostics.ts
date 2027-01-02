@@ -98,7 +98,7 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
     diagnostics.push({ ...parts[i], category: DiagnosticCategory.Warning });
   }
 
-  const mistakes = getTemplateLintWarnings(analysis!.ast, registry, readCustomElements(dirname(analysis!.templatePath)));
+  const mistakes = getTemplateLintWarnings(analysis!.ast, analysis!.metadatas, registry, readCustomElements(dirname(analysis!.templatePath)));
   for (let i = 0; i < mistakes.length; i++) {
     diagnostics.push({ ...mistakes[i], category: DiagnosticCategory.Warning });
   }

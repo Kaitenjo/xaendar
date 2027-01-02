@@ -1,0 +1,12 @@
+{
+  "type": "feature",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "language-core",
+    "vscode-client",
+    "claude-plugin"
+  ],
+  "en": "The build and the editor warn about the names that compile and do nothing, saying what to write: an attribute resembling an input of the component (`user-name` for `userName`), a mistyped attribute of HTML (`placehodler`), a syntax of another framework (`className`, `onClick`, `v-if`, `:title`) and a modifier of a listener (`(click.stop)`, `(wheel.passive)`). `attr.name` keeps a name on purpose; the ones resembling nothing are left to the stylesheets.",
+  "it": "La build e l’editor avvisano dei nomi che compilano e non fanno nulla, dicendo cosa scrivere: un attributo che somiglia a un input del componente (`user-name` per `userName`), un attributo di HTML scritto male (`placehodler`), la sintassi di un altro framework (`className`, `onClick`, `v-if`, `:title`) e un modificatore di un listener (`(click.stop)`, `(wheel.passive)`). `attr.name` mantiene un nome di proposito; quelli che non somigliano a nulla restano ai fogli di stile."
+}

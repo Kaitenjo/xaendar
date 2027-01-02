@@ -789,6 +789,36 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'components/registration'
   },
   {
+    phase: 'TypeChecker',
+    message: '"user-name" is not an input of UserCard. Did you mean "userName"? To write the attribute, use attr.user-name.',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '"placehodler" is no attribute of <input>. Did you mean "placeholder"? To keep the name, use attr.placehodler.',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '"className" is no attribute of HTML: write class.',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '"onClick" is no listener: write (click)="…".',
+    page: 'templates/events'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '"v-if" is a directive of Vue, which does nothing here: write a block, @if (condition) { … }.',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '\'click.stop\' is not an event of <button>: a listener has no .stop. Write (click), and call $event.stopPropagation() in the method.',
+    page: 'templates/events'
+  },
+  {
     phase: 'Parser',
     message: '[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)',
     page: 'templates/binding'

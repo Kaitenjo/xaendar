@@ -49,6 +49,15 @@ import { toSingleLine } from '../../utils/single-line/single-line.utils';
 import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
 
 /**
+ * The methods of an event other frameworks call through a modifier of the listener, by the modifier.
+ */
+const EVENT_METHODS: ReadonlyMap<string, string> = new Map([['stop', 'stopPropagation'], ['prevent', 'preventDefault']]);
+/**
+ * The options of a listener other frameworks write as modifiers.
+ */
+const LISTENER_OPTIONS: ReadonlySet<string> = new Set(['once', 'passive', 'capture']);
+
+/**
  * The receiver of a handler read on the component.
  */
 const ROOT_RECEIVER = `${ROOT_NODE}.`;
@@ -1387,7 +1396,8 @@ function typeCheckNativeEvents(events: EventNode[], nativeEvents: NativeEvents, 
  * `keydown.enter`), and `Event` for an event the map does not declare, such as an event dispatched by the content of the
  * element bubbling up to it (`any` on a custom element of another library, see {@link getNativeEventType}).
  *
- * With the `strictEvents` option, the name of an event that is not a key event is checked against the event map, on a
+ * With the `strictEvents` option, the name of an event that is not a key event, or a modifier of other frameworks read as
+ * the key (`keydown.prevent`), is checked against the event map, on a
  * line of its own (`'bubbling' satisfies keyof HTMLElementEventMap;`), whether the handler is passed `$event` or not,
  * and the check is recorded: TypeScript rejecting it is a warning (see `findEventCheck`). The names of the events of a
  * custom element of another library are not checked, since it may dispatch events of its own.
@@ -1400,16 +1410,36 @@ function typeCheckNativeEvents(events: EventNode[], nativeEvents: NativeEvents, 
 function typeCheckNativeEvent(event: EventNode, nativeEvents: NativeEvents, context: TypeCheckContext): Line[] {
   const { name, key, span, nameSpan } = event;
   const lines = typeCheckEvent(event, getNativeEventType(nativeEvents, key?.event ?? name), context);
-  if (key || nativeEvents.foreign || !context.strictEvents) {
+  const modifiers = describeEventModifiers(name);
+  if (key && !modifiers || nativeEvents.foreign || !context.strictEvents) {
     return lines;
   }
 
   context.recordEventCheck({
     span,
     nameSpan,
-    message: `'${name}' is not an event of <${nativeEvents.tagName}>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set "strictEvents": false in xaendar.json to turn this warning off.`
+    message: `'${name}' is not an event of <${nativeEvents.tagName}>: ${modifiers ?? 'the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set "strictEvents": false in xaendar.json to turn this warning off.'}`
   });
   return [line(mappedEventName(`'${name}' satisfies keyof ${nativeEvents.eventMap};`, event)), ...lines];
+}
+
+/**
+ * Describes what to write in place of the modifiers other frameworks give a listener (`(click.stop)`), which a template
+ * does not have.
+ *
+ * @param name - The name of the event, as written.
+ * @returns What to write, `undefined` when the name does not end with modifiers.
+ */
+function describeEventModifiers(name: string): string | undefined {
+  const [event, ...modifiers] = name.split('.');
+  if (!modifiers.length || modifiers.some(modifier => !EVENT_METHODS.has(modifier) && !LISTENER_OPTIONS.has(modifier))) {
+    return undefined;
+  }
+
+  const options = modifiers.filter(modifier => LISTENER_OPTIONS.has(modifier));
+  const calls = modifiers.filter(modifier => EVENT_METHODS.has(modifier)).map(modifier => `$event.${EVENT_METHODS.get(modifier)}()`);
+  const listener = options.length ? `@HostListener('${event}', { ${options.map(option => `${option}: true`).join(', ')} }) in the class of the component, or of a directive` : `(${event})`;
+  return `a listener has no ${modifiers.map(modifier => `.${modifier}`).join(' nor ')}. Write ${listener}${calls.length ? `, and call ${calls.join(' and ')} in the method` : ''}.`;
 }
 
 /**

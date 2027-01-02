@@ -483,6 +483,20 @@ describe('typeCheckElement', () => {
         expect(context.eventChecks).toHaveLength(2);
       });
 
+      it.each([
+        ['click.stop', 'a listener has no .stop. Write (click), and call $event.stopPropagation() in the method.'],
+        ['submit.prevent.stop', 'a listener has no .prevent nor .stop. Write (submit), and call $event.preventDefault() and $event.stopPropagation() in the method.'],
+        ['wheel.passive', 'a listener has no .passive. Write @HostListener(\'wheel\', { passive: true }) in the class of the component, or of a directive.'],
+        ['click.once.capture.stop', 'a listener has no .once nor .capture nor .stop. Write @HostListener(\'click\', { once: true, capture: true }) in the class of the component, or of a directive, and call $event.stopPropagation() in the method.'],
+        ['keydown.prevent', 'a listener has no .prevent. Write (keydown), and call $event.preventDefault() in the method.'],
+        ['acme.stop.changed', 'the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set "strictEvents": false in xaendar.json to turn this warning off.']
+      ])('tells what to write in place of the modifiers of (%s)', (name, message) => {
+        const context = new TypeCheckContext();
+        typeCheckElement(parse(`<div (${name})="f()"></div>`), processNode, context);
+
+        expect(context.eventChecks![0].message).toBe(`'${name}' is not an event of <div>: ${message}`);
+      });
+
       it('records the checks of the nested scopes in the outermost one', () => {
         const context = new TypeCheckContext();
         const processChild: ProcessNode = (child, scope) => typeCheckElement(child as ElementNode, processChild, new TypeCheckContext(scope));

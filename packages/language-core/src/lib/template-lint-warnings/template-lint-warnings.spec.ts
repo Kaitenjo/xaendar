@@ -15,7 +15,7 @@ beforeEach(() => {
 /**
  * Gives the warnings of a template as the text they are reported on and their message.
  */
-const warn = (source: string, registry?: ReturnType<typeof createRegistry>) => getTemplateLintWarnings(parseTemplate(source, registry), registry).map(({ span, message }) => [source.slice(span.start, span.end), message]);
+const warn = (source: string, registry?: ReturnType<typeof createRegistry>) => getTemplateLintWarnings(parseTemplate(source, registry), [], registry).map(({ span, message }) => [source.slice(span.start, span.end), message]);
 
 describe('getTemplateLintWarnings of the text of the attributes', () => {
   it('warns about each expression written beside a text', () => {
@@ -78,7 +78,7 @@ describe('getTemplateLintWarnings of the tags', () => {
   it('says nothing of a tag the patterns of customElements list', () => {
     const ast = parseTemplate('<gauge /><usercard />');
 
-    expect(getTemplateLintWarnings(ast, undefined, ['sl-*', 'gauge']).map(({ message }) => message)).toEqual([expect.stringContaining('<usercard> is no element')]);
+    expect(getTemplateLintWarnings(ast, [], undefined, ['sl-*', 'gauge']).map(({ message }) => message)).toEqual([expect.stringContaining('<usercard> is no element')]);
   });
 
   it('says nothing of the native elements, nor of the ones with a hyphen', () => {

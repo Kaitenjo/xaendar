@@ -1,6 +1,7 @@
-import { type ASTNode, type AttributeNode, type ElementNode, type ExtensionRegistry, type ForNode, getTemplateSpan, isNativeTag, validateExpression, walkTemplate } from '@xaendar/compiler';
+import { type ASTNode, type AttributeNode, type ComponentOrDirectiveMetadata, type ElementNode, type ExtensionRegistry, type ForNode, getTemplateSpan, isNativeTag, validateExpression, walkTemplate } from '@xaendar/compiler';
 import { matchesCustomElementPattern } from '@xaendar/internals';
 import { isArrayLiteralExpression, isIdentifier, isNumericLiteral } from 'typescript';
+import { checkAttributeNames } from '../template-attribute-warnings/template-attribute-warnings';
 import type { TemplateWarning } from '../types/template-warning.type';
 
 /**
@@ -20,20 +21,25 @@ const FIELDS: ReadonlySet<string> = new Set(['input', 'select', 'textarea']);
  *   either a text or one expression;
  * - a `@for` tracking the index of rows which hold a field: adding, removing or sorting the items leaves what the user
  *   wrote in each row in its place, with another item. A `track ($index)` between parentheses is on purpose;
- * - a tag of no element (`<usercard>`): the browser renders its content alone.
+ * - a tag of no element (`<usercard>`): the browser renders its content alone;
+ * - a mistyped input or attribute, or one written as in another framework (see `checkAttributeNames`).
  *
  * @param ast - The top-level nodes of the template.
+ * @param metadatas - The metadata of the components and directives the template imports.
  * @param registry - The compiler extensions, which tell what the nodes of an extension hold.
  * @param customElements - The patterns of the tags the templates use without importing them (`customElements` of
  *   `xaendar.json`): none is reported, an element browsers have and the compiler does not know yet included.
  * @returns The warnings, in the order of the template for each kind.
  */
-export function getTemplateLintWarnings(ast: readonly ASTNode[], registry?: ExtensionRegistry, customElements: readonly string[] = []): TemplateWarning[] {
+export function getTemplateLintWarnings(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], registry?: ExtensionRegistry, customElements: readonly string[] = []): TemplateWarning[] {
   const warnings = new Array<TemplateWarning>();
-  walkTemplate(ast, [], {
+  walkTemplate(ast, metadatas, {
     attribute: node => checkAttribute(node, warnings),
     forBlock: node => checkTrack(node, registry, warnings),
-    element: node => checkTag(node, customElements, warnings)
+    element: (node, component) => {
+      checkTag(node, customElements, warnings);
+      checkAttributeNames(node, component, warnings);
+    }
   }, false, registry);
   return warnings;
 }
