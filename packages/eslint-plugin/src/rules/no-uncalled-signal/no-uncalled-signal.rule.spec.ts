@@ -37,6 +37,11 @@ const PREAMBLE = 'const count = signal(1), maybe = count as Writable<number> | u
  */
 const report = (code: string): readonly string[] => lint('no-uncalled-signal', code).messages.map(([text]) => text);
 
+/**
+ * Rows with a signal each, for the code choosing among them.
+ */
+const ROWS = 'const rows = signal<{ on: boolean; done: Writable<boolean> }[]>([]), open = signal(true), all = signal(true), pair: [{ on: boolean; done: Writable<boolean> }] = [{ on: true, done: open }]; ';
+
 describe('no-uncalled-signal', () => {
   it.each([
     ['`${count}`;', '`${count()}`;'],
@@ -147,5 +152,47 @@ describe('no-uncalled-signal', () => {
     } finally {
       options.hidden = false;
     }
+  });
+
+  it.each<[code: string, reported: readonly string[], suggested: string]>([
+    ['rows().filter(row => row.done);', ['row.done'], 'rows().filter(row => row.done());'],
+    ['rows().every(({ done }) => done);', ['done'], 'rows().every(({ done }) => done());'],
+    ['rows().find(row => { return row.on && row.done; });', ['row.done'], 'rows().find(row => { return row.on && row.done(); });'],
+    ['rows().findIndex(function (row) { if (row.on) { return row.done; } return false; });', ['row.done'], 'rows().findIndex(function (row) { if (row.on) { return row.done(); } return false; });'],
+    ['rows().some(row => row.on || row.done);', ['row.done'], 'rows().some(row => row.on || row.done());'],
+    ['rows().filter(row => (row.on && row.done) || row.on);', ['row.done'], 'rows().filter(row => (row.on && row.done()) || row.on);'],
+    ['pair.filter(row => row.on ? row.done : false);', ['row.done'], 'pair.filter(row => row.on ? row.done() : false);'],
+    ['while (rows().length && open) { /**/ }', ['open'], 'while (rows().length && open()) { /**/ }'],
+    ['if (!(rows().length && open)) { /**/ }', ['open'], 'if (!(rows().length && open())) { /**/ }'],
+    ['if ((rows().length && open) || all()) { /**/ }', ['open'], 'if ((rows().length && open()) || all()) { /**/ }'],
+    ['if ((rows().length ? open : false) && all()) { /**/ }', ['open'], 'if ((rows().length ? open() : false) && all()) { /**/ }']
+  ])('reports the signal a condition or a predicate answers with, and suggests its call: %s', (code, reported, suggested) => {
+    const { messages, suggestions } = lint('no-uncalled-signal', ROWS + code);
+    expect(messages.map(([text]) => text)).toEqual(reported);
+    expect(suggestions).toEqual([ROWS + suggested]);
+  });
+
+  it.each([
+    'const given = (all() ? open : all) || null;',
+    'if ((all() ? open : all) || rows()) { /**/ }'
+  ])('reports once a choice between signals, always true: %s', code => {
+    expect(lint('no-uncalled-signal', ROWS + code).messages.map(([text]) => text)).toEqual(['all() ? open : all']);
+  });
+
+  it.each([
+    'rows().filter(row => row.done());',
+    'rows().map(row => row.done);',
+    'rows().forEach(row => { return; });',
+    'const given = rows().length && open;',
+    'const given = (rows().length && open) || null;',
+    'const given = (all() ? open : undefined) || all;',
+    'const own = { filter: (fn: () => unknown) => fn() }; own.filter(() => open);',
+    'const find = (fn: () => unknown) => fn(); find(() => open);',
+    'const name = \'filter\' as string; rows()[name](() => open);',
+    'const get = () => open; function read() { return open; }',
+    '[open, all].filter(item => item);',
+    'const signals: Record<string, Writable<boolean>> = {}; [\'a\'].map(name => signals[name]).filter(item => item);'
+  ])('leaves out a signal given as a value, and a predicate taking out the holes of a list: %s', code => {
+    expect(lint('no-uncalled-signal', ROWS + code).messages).toEqual([]);
   });
 });

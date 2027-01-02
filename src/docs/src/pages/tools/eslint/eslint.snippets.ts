@@ -197,7 +197,13 @@ export const UNCALLED: SourceFile = {
 document.title = \`\${this.title} – Shop\`;
 
 // ✓
-document.title = \`\${this.title()} – Shop\`;`
+document.title = \`\${this.title()} – Shop\`;
+
+// ✗ keeps every row
+const done = this.rows().filter(row => row.done);
+
+// ✓
+const done = this.rows().filter(row => row.done());`
 };
 
 /**

@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "eslint-plugin",
+    "claude-plugin"
+  ],
+  "en": "The rule `no-uncalled-signal` of `@xaendar/eslint-plugin` also reports a signal without its call in what the function of `filter`, `find`, `some`, `every` and the like answers (`rows().filter(row => row.done)` keeps every row), and on the right side of `&&` and `||` in a condition. The editor offers the call.",
+  "it": "La regola `no-uncalled-signal` di `@xaendar/eslint-plugin` segnala anche un signal senza la chiamata in ciò che restituisce la funzione di `filter`, `find`, `some`, `every` e simili (`rows().filter(row => row.done)` tiene tutte le righe), e a destra di `&&` e `||` in una condizione. L’editor propone la chiamata."
+}

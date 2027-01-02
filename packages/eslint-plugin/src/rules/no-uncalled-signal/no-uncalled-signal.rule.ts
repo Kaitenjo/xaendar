@@ -4,6 +4,7 @@ import { getParserServices } from '@typescript-eslint/utils/eslint-utils';
 import { getDecorators, isPropertyDeclaration } from 'typescript';
 import type { RuleServices } from '../../types/rule-services.type';
 import { createRule } from '../../utils/create-rule/create-rule.utils';
+import { isFunction } from '../../utils/reactive-functions/reactive-functions.utils';
 import { getConstituents, getPropertyName, isSignal, isSignalType, unwrap } from '../../utils/signal-types/signal-types.utils';
 
 /**
@@ -18,13 +19,20 @@ const CONVERSIONS = /^(?:Boolean|Number|String)$/;
 const FUNCTION_PROPERTIES = /^(?:length|name)$/;
 
 /**
+ * The methods of an array asking their function about each item.
+ */
+const PREDICATE_METHODS = /^(?:every|filter|find|findIndex|findLast|findLastIndex|some)$/;
+
+/**
  * Reports a signal used as its value without the call reading it, where TypeScript accepts a function: in a text, which
- * holds its code, and in a condition, always true. So it does the `length` and the `name` of a signal, the ones of a
- * function: in a comparison or a calculation the types of the signals make them an error already.
+ * holds its code, and in a condition, always true, as the answer of the function given to `filter`, `find` and the like is.
+ * It reports the `length` and the `name` of a signal there too, which are the ones of a function: in a comparison or a
+ * calculation the types of the signals make them an error already.
  *
  * N.B. Deliberate: a condition on a signal the types give for sure, while it may not be there yet, is not reported
- * (`mayBeMissing`), while its `length` is, which never tells whether there is one. `--fix` adds the call in the texts alone: in a condition it is a suggestion, as the code may ask
- * whether there is a signal, and calling the one that is missing throws.
+ * (`mayBeMissing`), while its `length` is, which never tells whether there is one. `--fix` adds the call in the texts alone:
+ * in a condition it is a suggestion, as the code may ask whether there is a signal, and calling the one that is missing
+ * throws.
  */
 export const noUncalledSignal = createRule({
   name: 'no-uncalled-signal',
@@ -85,13 +93,49 @@ export const noUncalledSignal = createRule({
     };
 
     /**
+     * Checks an expression whose value only decides something: itself, or the sides that may be its value. The left side of
+     * an `&&` and of an `||`, and the test of a conditional expression, are visited by themselves.
+     *
+     * @param node - The expression.
+     */
+    const checkCondition = (node: TSESTree.Node): void => {
+      const value = unwrap(node);
+      if (value.type === AST_NODE_TYPES.LogicalExpression) {
+        // The left side of an `||` may be the value chosen, `(ready() && first) || second`: by itself it is reported only
+        // when it is always a signal
+        if (value.operator !== '&&' && isChoice(value.left) && !getConstituents(services.types.getTypeAtLocation(value.left)).every(isSignalType)) {
+          checkCondition(value.left);
+        }
+
+        checkCondition(value.right);
+      } else if (value.type === AST_NODE_TYPES.ConditionalExpression) {
+        checkCondition(value.consequent);
+        checkCondition(value.alternate);
+      } else {
+        check(node, 'condition');
+      }
+    };
+
+    /**
+     * Checks what the function given to a method of an array answers, `rows().filter(row => row.done)`.
+     *
+     * @param fn - The function.
+     * @param answer - The value it returns.
+     */
+    const checkAnswer = (fn: TSESTree.Node | undefined, answer: TSESTree.Node): void => {
+      if (isPredicate(fn, services) && !isParameter(answer, fn)) {
+        checkCondition(answer);
+      }
+    };
+
+    /**
      * Checks the condition of a statement or of a conditional expression.
      *
      * @param node - The node with the condition.
      */
     const checkTest = (node: { readonly test: TSESTree.Expression | null }): void => {
       if (node.test) {
-        check(node.test, 'condition');
+        checkCondition(node.test);
       }
     };
 
@@ -112,8 +156,24 @@ export const noUncalledSignal = createRule({
           check(node.arguments[0], 'text');
         }
       },
-      'UnaryExpression[operator="!"]': (node: TSESTree.UnaryExpression) => check(node.argument, 'condition'),
-      'LogicalExpression[operator!="??"]': (node: TSESTree.LogicalExpression) => check(node.left, 'condition'),
+      'UnaryExpression[operator="!"]': (node: TSESTree.UnaryExpression) => checkCondition(node.argument),
+      'LogicalExpression[operator="&&"]': (node: TSESTree.LogicalExpression) => checkCondition(node.left),
+      'LogicalExpression[operator="||"]': (node: TSESTree.LogicalExpression) => check(node.left, 'condition'),
+      ArrowFunctionExpression(node) {
+        if (node.body.type !== AST_NODE_TYPES.BlockStatement) {
+          checkAnswer(node, node.body);
+        }
+      },
+      ReturnStatement(node) {
+        if (node.argument) {
+          let fn: TSESTree.Node | undefined = node.parent;
+          while (fn && !isFunction(fn) && fn.type !== AST_NODE_TYPES.FunctionDeclaration) {
+            fn = fn.parent;
+          }
+
+          checkAnswer(fn, node.argument);
+        }
+      },
       IfStatement: checkTest,
       ConditionalExpression: checkTest,
       WhileStatement: checkTest,
@@ -122,6 +182,46 @@ export const noUncalledSignal = createRule({
     };
   }
 });
+
+/**
+ * Tells whether an expression gives one of its sides.
+ *
+ * @param node - The expression.
+ * @returns `true` for `a && b`, `a || b`, `a ?? b` and `a ? b : c`.
+ */
+function isChoice(node: TSESTree.Node): boolean {
+  const { type } = unwrap(node);
+  return type === AST_NODE_TYPES.LogicalExpression || type === AST_NODE_TYPES.ConditionalExpression;
+}
+
+/**
+ * Tells whether a function is the one a method of an array asks about each item.
+ *
+ * @param fn - The function.
+ * @param services - The source and the types.
+ * @returns `false` for the one given to a method of the same name of something else, which may answer anything.
+ */
+function isPredicate(fn: TSESTree.Node | undefined, { types }: RuleServices): fn is TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression {
+  if (!isFunction(fn) || fn.parent.type !== AST_NODE_TYPES.CallExpression || fn.parent.callee.type !== AST_NODE_TYPES.MemberExpression || !PREDICATE_METHODS.test(getPropertyName(fn.parent.callee) ?? '')) {
+    return false;
+  }
+
+  const checker = types.program.getTypeChecker();
+  return getConstituents(types.getTypeAtLocation(fn.parent.callee.object)).some(type => checker.isArrayType(type) || checker.isTupleType(type));
+}
+
+/**
+ * Tells whether a function answers with the item itself: `filter(item => item)` takes out the holes of a list, which its
+ * type may not tell.
+ *
+ * @param answer - The value it returns.
+ * @param fn - The function.
+ * @returns `false` for any other answer.
+ */
+function isParameter(answer: TSESTree.Node, { params: [parameter] }: TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression): boolean {
+  const value = unwrap(answer);
+  return value.type === AST_NODE_TYPES.Identifier && parameter?.type === AST_NODE_TYPES.Identifier && parameter.name === value.name;
+}
 
 /**
  * Gives an expression reading the `length` or the `name` of a signal.
