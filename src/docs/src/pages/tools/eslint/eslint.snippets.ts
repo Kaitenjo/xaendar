@@ -172,10 +172,10 @@ watch(this.chat, (chat, _previous, onCleanup) => {
 };
 
 /**
- * What the rule `no-read-in-field` reports, and what to write, shown by the page tools/eslint.
+ * What the rule `no-read-at-creation` reports, and what to write, shown by the page tools/eslint.
  */
-export const READ_IN_FIELD: SourceFile = {
-  name: 'no-read-in-field.ts',
+export const READ_AT_CREATION: SourceFile = {
+  name: 'no-read-at-creation.ts',
   lang: 'ts',
   code: `@Property(0)
 public accessor price!: InputSignal<number>;
@@ -184,7 +184,18 @@ public accessor price!: InputSignal<number>;
 public readonly double = this.price() * 2;
 
 // ✓ follows the input
-public readonly double = computed(() => this.price() * 2);`
+public readonly double = computed(() => this.price() * 2);
+
+constructor() {
+  super();
+  // ✗ the input still has its default value here too
+  this._history = [this.price()];
+}
+
+// ✓ the inputs have been given
+public onInit(): void {
+  this._history = [this.price()];
+}`
 };
 
 /**

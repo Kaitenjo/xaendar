@@ -252,7 +252,7 @@ export const NAV: readonly NavSection[] = [
       link(page('tools/design-tokens', 'design tokens designTokens @xaendar/design-tokens tokens xaendar.json css custom properties variables var light-dark theme library tokens.css misspelled vue svelte vite plugin')),
       link(page('tools/pwa', 'pwa progressive web app offline installable install service worker service-worker manifest webmanifest precache cache update new version updateAvailable registerServiceWorker xd add pwa push notification @xaendar/pwa home screen')),
       link(page('tools/storybook', 'storybook story stories catalogue component states isolation controls actions args argTypes autodocs docs play decorators xd add storybook @xaendar/storybook')),
-      link(page('tools/eslint', 'eslint lint linter rules plugin @xaendar/eslint-plugin typescript-eslint recommended no-signal-mutation no-read-after-await no-write-in-computed no-self-write no-nested-effect nested effect require-owner no-read-in-field no-uncalled-signal require-untracked no-unsafe-html')),
+      link(page('tools/eslint', 'eslint lint linter rules plugin @xaendar/eslint-plugin typescript-eslint recommended no-signal-mutation no-read-after-await no-write-in-computed no-self-write no-nested-effect nested effect require-owner no-read-at-creation no-uncalled-signal require-untracked no-unsafe-html')),
       group('ssr', [
         page('tools/ssr/overview', 'server side rendering ssr declarative shadow dom renderToString loadServerDom entry-server node'),
         page('tools/ssr/transfer-state', 'transfer state getTransferState data-xd-state data-xd-inputs inputs json resource key xaendar.resource httpRequest http'),

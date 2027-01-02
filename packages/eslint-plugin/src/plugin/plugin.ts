@@ -2,7 +2,7 @@ import * as parser from '@typescript-eslint/parser';
 import type { ESLint, Linter } from 'eslint';
 import { noNestedEffect } from '../rules/no-nested-effect/no-nested-effect.rule';
 import { noReadAfterAwait } from '../rules/no-read-after-await/no-read-after-await.rule';
-import { noReadInField } from '../rules/no-read-in-field/no-read-in-field.rule';
+import { noReadAtCreation } from '../rules/no-read-at-creation/no-read-at-creation.rule';
 import { noSelfWrite } from '../rules/no-self-write/no-self-write.rule';
 import { noSignalMutation } from '../rules/no-signal-mutation/no-signal-mutation.rule';
 import { noUncalledSignal } from '../rules/no-uncalled-signal/no-uncalled-signal.rule';
@@ -18,7 +18,7 @@ import { VERSION } from '../version';
 const rules = {
   'no-nested-effect': noNestedEffect,
   'no-read-after-await': noReadAfterAwait,
-  'no-read-in-field': noReadInField,
+  'no-read-at-creation': noReadAtCreation,
   'no-self-write': noSelfWrite,
   'no-signal-mutation': noSignalMutation,
   'no-uncalled-signal': noUncalledSignal,

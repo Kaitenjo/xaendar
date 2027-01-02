@@ -799,7 +799,7 @@ version and installs them with its package manager.
   a signal or a function left without its call (error), a `{ }` beside a text in an attribute, a listener only reading a
   signal, `track $index` on rows with a field (warnings).
 - The TypeScript code, in `@xaendar/eslint-plugin`: `no-signal-mutation`, `no-read-after-await`, `no-write-in-computed`,
-  `no-self-write`, `no-read-in-field`, `no-uncalled-signal`, `require-untracked`, `no-unsafe-html`, `require-owner`,
+  `no-self-write`, `no-read-at-creation`, `no-uncalled-signal`, `require-untracked`, `no-unsafe-html`, `require-owner`,
   `no-nested-effect`.
 
 Left out on purpose: `@for` without `track` (it tracks the item itself), an effect bringing a signal it reads back into

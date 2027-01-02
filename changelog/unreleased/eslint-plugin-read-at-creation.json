@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "eslint-plugin",
+    "claude-plugin"
+  ],
+  "en": "The rule `no-read-at-creation` of `@xaendar/eslint-plugin` reports, besides a signal read in the value of a field, an input or a model read in the constructor, where it still has its default value (`this.double = this.price() * 2`). `untracked(() => this.price())` says that the default value is what the code needs.",
+  "it": "La regola `no-read-at-creation` di `@xaendar/eslint-plugin` segnala, oltre a un signal letto nel valore di un campo, un input o un model letto nel costruttore, dove ha ancora il valore predefinito (`this.double = this.price() * 2`). `untracked(() => this.price())` dice che al codice serve proprio il valore predefinito."
+}

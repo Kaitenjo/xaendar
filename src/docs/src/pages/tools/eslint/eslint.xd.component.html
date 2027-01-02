@@ -2,7 +2,7 @@
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { AFTER_AWAIT, CONFIG, CONFIG_WITH_OTHERS, MUTATION, NESTED, OWNER, READ_IN_FIELD, SELF_WRITE, UNCALLED, UNSAFE_HTML, UNTRACKED, WRITE_IN_COMPUTED } from './eslint.snippets.ts'
+@import { AFTER_AWAIT, CONFIG, CONFIG_WITH_OTHERS, MUTATION, NESTED, OWNER, READ_AT_CREATION, SELF_WRITE, UNCALLED, UNSAFE_HTML, UNTRACKED, WRITE_IN_COMPUTED } from './eslint.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.eslint.eyebrow') }
@@ -66,11 +66,11 @@
 <p @@htmlTranslation(key="pages.tools.eslint.rules.noNestedEffect") />
 <docs-code snippet="{NESTED}" />
 
-<h3 id="no-read-in-field">
-  <code>no-read-in-field</code>
+<h3 id="no-read-at-creation">
+  <code>no-read-at-creation</code>
 </h3>
-<p @@htmlTranslation(key="pages.tools.eslint.rules.noReadInField") />
-<docs-code snippet="{READ_IN_FIELD}" />
+<p @@htmlTranslation(key="pages.tools.eslint.rules.noReadAtCreation") />
+<docs-code snippet="{READ_AT_CREATION}" />
 
 <h3 id="no-uncalled-signal">
   <code>no-uncalled-signal</code>
