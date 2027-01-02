@@ -1,0 +1,6 @@
+{
+  "type": "breaking",
+  "packages": ["cli"],
+  "en": "In a project with `ssr`, `xd build` now writes `index.html` in `dist/server` alone, no longer in `dist/client`, where a host serving those files answered `/` with a blank page. Replace the `server.ts` of an existing project with the one `xd new --ssr` writes, and read `dist/server/index.html` in a script of yours reading `dist/client/index.html`. The pages of `xd prerender` stay in `dist/client`; with `redirects`, the redirect of `/` is now written for the host alone, as the others are, and no longer as a page too.",
+  "it": "In un progetto con `ssr`, `xd build` ora scrive `index.html` solo in `dist/server`, non più in `dist/client`, dove un host che serve quei file rispondeva a `/` con una pagina bianca. Sostituisci il `server.ts` di un progetto esistente con quello scritto da `xd new --ssr`, e leggi `dist/server/index.html` in un tuo script che legge `dist/client/index.html`. Le pagine di `xd prerender` restano in `dist/client`; con `redirects`, il redirect di `/` ora viene scritto solo per l’host, come gli altri, e non più anche come pagina."
+}

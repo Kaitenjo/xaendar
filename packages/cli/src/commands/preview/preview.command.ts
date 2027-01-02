@@ -7,9 +7,10 @@ import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import type { XaendarSsrConfig } from '../../types/xaendar-ssr-config.type';
 import { readBuildPlan, runI18nBuild, toBasePathname, toLocaleBase } from '../../utils/i18n-build/i18n-build.utils';
 import { createPlugins } from '../../utils/plugins';
+import { REDIRECT_FILES } from '../../utils/prerender-manifests/prerender-manifests.utils';
 import { previewLocales } from '../../utils/preview-locales/preview-locales.utils';
 import { previewPages } from '../../utils/preview-pages/preview-pages.utils';
-import { enterApplication, readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
+import { enterApplication, readXaendarConfig, resolveSsrPaths } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Reads the port given to `--port`.
@@ -29,8 +30,7 @@ function toPort(value: string): number {
 
 /**
  * Checks that `xd prerender` wrote pages of a project rendered on the server, in one of its languages at least: its
- * `prerendered.json` is in the build of the server. `xd build` alone leaves the `index.html` with the empty outlet the
- * server fills, a blank page.
+ * `prerendered.json` is in the build of the server. `xd build` alone leaves no page in the one of the browser.
  *
  * @param ssr - The rendering on the server of the project.
  * @param plan - The builds of a project with `i18n`, `undefined` for any other.
@@ -61,16 +61,19 @@ function exitWithoutPages(): never {
 }
 
 /**
- * Warns of each root page `xd prerender` did not write, left out of its routes or in a language not prerendered: its
- * `index.html` still holds the outlet the server fills, so it is served blank, as a static host would.
+ * Warns of each root page `xd prerender` did not write, left out of its routes or in a language not prerendered: without its
+ * `index.html` it is a 404, as on a static host. One the host redirects itself (`ssr.redirects`) is left out on purpose.
  *
  * @param pages - The path of each root page, one for each language, and its folder.
+ * @param redirects - The files holding the redirects of the host, which a project may not write.
  */
-function warnOfBlankPages(pages: readonly (readonly [path: string, folder: string])[]): void {
+function warnOfMissingPages(pages: readonly (readonly [path: string, folder: string])[], redirects: readonly string[]): void {
+  const redirected = redirects.filter(file => existsSync(file)).map(file => readFileSync(file, 'utf-8')).join('\n');
   for (const [path, folder] of pages) {
-    const file = join(folder, 'index.html');
-    if (existsSync(file) && readFileSync(file, 'utf-8').includes(SSR_OUTLET)) {
-      console.warn(`⚠  The page of ${path} is not prerendered: it is blank here, as on a static host. Have xd prerender write it, or run npm run serve to render it on request.`);
+    // A line of _redirects, or an item of redirects.json
+    const isRedirected = `\n${redirected}`.includes(`\n${path} `) || redirected.includes(`"from": ${JSON.stringify(path)}`);
+    if (!isRedirected && !existsSync(join(folder, 'index.html'))) {
+      console.warn(`⚠  The page of ${path} is not prerendered: it answers 404 here, as on a static host. Have xd prerender write it, or run npm run serve to render it on request.`);
     }
   }
 }
@@ -80,7 +83,7 @@ function warnOfBlankPages(pages: readonly (readonly [path: string, folder: strin
  * `xd prerender` wrote, to try them before deploying: the page of each route prerendered and the `404.html` for the
  * rest in a project rendered on the server, the root page for every path in any other. A project rendering each request
  * on the server runs its `server.ts` instead (`npm run serve`). Without pages, prerendered in the first, there is nothing
- * to serve, and the command exits (see {@link exitWithoutPages}); it warns of a root page left out (see {@link warnOfBlankPages}).
+ * to serve, and the command exits (see {@link exitWithoutPages}); it warns of a root page left out (see {@link warnOfMissingPages}).
  *
  * A project with an `i18n` section in its `xaendar.json` is served as its `server.ts` does, the folder of each language
  * below its prefix (`/it/`), `/` leading to the language the visitor prefers (see `previewLocales`); as a project without
@@ -133,7 +136,9 @@ export function previewCommand(): Command {
               }
 
               if (ssr) {
-                warnOfBlankPages(rootPages);
+                // At the root of the build holding them all, or in the one of each language
+                const folders = [outDir, ...rootPages.map(([, folder]) => folder)];
+                warnOfMissingPages(rootPages, ssr.redirects ? folders.map(folder => join(folder, REDIRECT_FILES[ssr.redirects!])) : []);
               }
 
               if (appType === 'mpa') {

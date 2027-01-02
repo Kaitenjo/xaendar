@@ -55,7 +55,7 @@ export async function findPrerenderPaths(routes: readonly unknown[], params: Pre
   const patterns: string[][] = [];
   const notFoundPatterns: string[][] = [];
   collectPatterns(routes, [], patterns, notFoundPatterns);
-  // Groups alone at the root: its page still replaces the index.html of the build, which would show nothing without it
+  // Groups alone at the root: a static host needs a page for it all the same, which no other file of the build is
   if (routes.some(isAtRoot) && !declaresRootPage(routes)) {
     patterns.unshift([]);
   }

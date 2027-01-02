@@ -13,9 +13,8 @@ import { readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../xaendar-confi
 /**
  * Builds the project with the shared plugins: the application for the browser, as its Vite configuration declares it,
  * then, when the `xaendar.json` declares the rendering on the server, its entry for the server, into the folder of the
- * build of the server, which is emptied first, and copies the `index.html` of the build of the browser there: the
- * server reads that copy as the template of its pages, which `xd prerender` leaves as it is when it writes the page of
- * `/` in place of the `index.html` of the build of the browser.
+ * build of the server, which is emptied first, and moves the `index.html` of the build of the browser there: it is the
+ * template the server fills for each page, which a host serving the files of the browser would answer `/` with, blank.
  *
  * Exits the process with code `1`, building nothing, when the folder of the build of the server holds the one of the
  * browser (`"outDir": "dist"`) or the sources of the project (`"outDir": "src"`), whose files its build would remove, and once built when the build of the browser holds
@@ -24,8 +23,8 @@ import { readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../xaendar-confi
  *
  * With the build of a locale (a project with `i18n`, see {@link buildLocales}), the plugins compile in that language and the
  * builds go into its folders, under its `base`, with the layout the project has without `i18n`. With the one build of the mode
- * `runtime` the `base` and the folders are the ones of the project; when the URLs tell the language, the build of the browser
- * holds an `index.html` for each in its folder (`it/index.html`), and so does the one of the server. Without `i18n` the
+ * `runtime` the `base` and the folders are the ones of the project; when the URLs tell the language, each has
+ * its `index.html` in its folder of the build of the server (`it/index.html`). Without `i18n` the
  * `i18n.json` of an older build is removed (see `removeLocaleManifest`).
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
@@ -89,10 +88,10 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
   }) as Rolldown.RolldownOutput | Rolldown.RolldownOutput[];
   if (runtime && runtime.url === 'prefix') {
     for (const language of runtime.locales) {
-      await copyTemplate(resolve(clientDir, language), resolve(outDir, language));
+      await moveTemplate(resolve(clientDir, language), resolve(outDir, language));
     }
   } else {
-    await copyTemplate(clientDir, outDir);
+    await moveTemplate(clientDir, outDir);
   }
 
   const outputs = Array.isArray(output) ? output : [output];
@@ -119,17 +118,17 @@ async function findModule(folder: string): Promise<string | undefined> {
 }
 
 /**
- * Copies the `index.html` of the build of the browser, the template of the pages, into the build of the server, which
- * the server reads, since `xd prerender` writes the page of `/` in place of the first one.
+ * Moves the `index.html` of the build of the browser, the template of the pages, into the build of the server, which
+ * alone reads it: the one of the browser then holds no page but the ones `xd prerender` writes.
  *
  * Exits the process with code `1` when the build of the browser holds no `index.html`, or one without `<!--xd-ssr-->`, which a plugin
  * minifying it may have removed: every page would be answered without its content.
  *
  * @param clientDir - The folder of the build of the browser.
  * @param serverDir - The folder of the build of the server.
- * @returns A promise resolving once the template is copied.
+ * @returns A promise resolving once the template is moved.
  */
-async function copyTemplate(clientDir: string, serverDir: string): Promise<void> {
+async function moveTemplate(clientDir: string, serverDir: string): Promise<void> {
   const path = resolve(clientDir, 'index.html');
   const template = await readFile(path).catch((error: NodeJS.ErrnoException) => error.code === 'ENOENT' ? undefined : Promise.reject(error));
   if (!template) {
@@ -144,6 +143,7 @@ async function copyTemplate(clientDir: string, serverDir: string): Promise<void>
 
   await mkdir(serverDir, { recursive: true });
   await writeFile(resolve(serverDir, 'index.html'), template);
+  await rm(path);
 }
 
 /**

@@ -1,8 +1,8 @@
 $ npm run build
 dist/
-├─ client/                    # served as it is: index.html with <!--xd-ssr-->, assets/
-│  ├─ index.html
+├─ client/                    # served as it is
 │  └─ assets/
-└─ server/                    # the entry built for Node, @xaendar/* imported from node_modules
+└─ server/                    # the entry built for the server, and the template of the pages
    ├─ entry-server.js
+   ├─ index.html              # with <!--xd-ssr-->
    └─ assets/

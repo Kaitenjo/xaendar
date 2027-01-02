@@ -19,7 +19,7 @@ vi.mock('../../utils/plugins', () => ({
   createPlugins: () => PLUGINS
 }));
 
-vi.mock('../../utils/xaendar-config/xaendar-config.utils', () => ({ enterApplication, readXaendarConfig, resolveSsrPaths, SSR_OUTLET: '<!--xd-ssr-->' }));
+vi.mock('../../utils/xaendar-config/xaendar-config.utils', () => ({ enterApplication, readXaendarConfig, resolveSsrPaths }));
 
 vi.mock('../../utils/i18n-build/i18n-build.utils', async importOriginal => ({
   ...await importOriginal<typeof import('../../utils/i18n-build/i18n-build.utils')>(),
@@ -150,7 +150,7 @@ describe('previewCommand()', () => {
       ['without i18n', undefined],
       ['with a build holding every language', { mode: 'runtime', url: 'none' } as unknown as RuntimeBuildPlan],
       ['with a build for each language', planOf({ en: built, it: built })]
-    ])('asks for xd prerender instead of serving the empty template, %s', async (_name, plan) => {
+    ])('asks for xd prerender instead of serving a build without pages, %s', async (_name, plan) => {
       vi.mocked(readBuildPlan).mockResolvedValue(plan);
 
       await expect(previewCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
@@ -160,14 +160,14 @@ describe('previewCommand()', () => {
       expect(preview).not.toHaveBeenCalled();
     });
 
-    it('serves the languages prerendered, and the pages of a project prerendering some, warning of the root pages left blank', async () => {
-      const warningOf = (path: string): string => `⚠  The page of ${path} is not prerendered: it is blank here, as on a static host. Have xd prerender write it, or run npm run serve to render it on request.`;
-      for (const [locale, page] of [['en', '<body><!--xd-ssr--></body>'], ['it', '<body><app-root></app-root></body>']]) {
-        mkdirSync(join(servers, locale, 'client'), { recursive: true });
-        writeFileSync(join(servers, locale, 'client', 'index.html'), page);
-      }
+    it('serves the languages prerendered, and the pages of a project prerendering some, warning of the root pages missing', async () => {
+      const warningOf = (path: string): string => `⚠  The page of ${path} is not prerendered: it answers 404 here, as on a static host. Have xd prerender write it, or run npm run serve to render it on request.`;
+      mkdirSync(join(servers, 'en', 'client', 'about'), { recursive: true });
+      mkdirSync(join(servers, 'it', 'client'), { recursive: true });
+      writeFileSync(join(servers, 'en', 'client', 'about', 'index.html'), '');
+      writeFileSync(join(servers, 'it', 'client', 'index.html'), '');
 
-      vi.mocked(readBuildPlan).mockResolvedValue(planOf({ en: built, it: prerendered, fr: built }));
+      vi.mocked(readBuildPlan).mockResolvedValue(planOf({ en: built, it: prerendered }));
       await previewCommand().parseAsync([], { from: 'user' });
       configureServer({ root: servers, base: '/app/', build: { outDir: '.' } });
       expect(console.warn).toHaveBeenCalledExactlyOnceWith(warningOf('/app/en/'));
@@ -179,6 +179,26 @@ describe('previewCommand()', () => {
       expect(console.warn).toHaveBeenLastCalledWith(warningOf('/'));
       configureServer({ root: servers, base: '/', build: { outDir: 'it/client' } });
       expect(console.warn).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['_redirects', '_redirects', '/legacy /about 301\n/ /en 302\n'],
+      ['json', 'redirects.json', JSON.stringify([{ from: '/', to: '/en', status: 302 }], null, 2)]
+    ])('says nothing of a root page the host redirects, with the redirects in %s', async (redirects, file, content) => {
+      const folder = join(servers, file, 'client');
+      mkdirSync(join(folder, 'en'), { recursive: true });
+      writeFileSync(join(folder, 'en', 'index.html'), '');
+      vi.mocked(readBuildPlan).mockResolvedValue(undefined);
+      readXaendarConfig.mockReturnValue({ ssr: { entry: 'src/entry-server', redirects } });
+      resolveSsrPaths.mockReturnValue({ entry: 'src/entry-server', outDir: prerendered });
+
+      await previewCommand().parseAsync([], { from: 'user' });
+      configureServer({ root: folder, base: '/', build: { outDir: '.' } });
+      expect(console.warn).toHaveBeenCalledOnce();
+
+      writeFileSync(join(folder, file), content);
+      configureServer({ root: folder, base: '/', build: { outDir: '.' } });
+      expect(console.warn).toHaveBeenCalledOnce();
     });
   });
 

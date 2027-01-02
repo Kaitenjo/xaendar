@@ -78,7 +78,7 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { render } from './dist/server/entry-server.js';
 
-const template = await readFile('dist/client/index.html', 'utf8');
+const template = await readFile('dist/server/index.html', 'utf8');
 
 createServer(async (request, response) => {
   try {

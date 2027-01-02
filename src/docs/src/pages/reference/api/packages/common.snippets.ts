@@ -340,7 +340,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { render } from './dist/server/entry-server.js';
 
-const template = await readFile('dist/client/index.html', 'utf8');
+const template = await readFile('dist/server/index.html', 'utf8');
 
 createServer(async (request, response) => {
   try {

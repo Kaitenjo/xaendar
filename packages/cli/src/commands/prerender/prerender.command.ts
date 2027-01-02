@@ -183,9 +183,9 @@ type PrerenderSite = {
 
 /**
  * Builds the project and renders each route its `xaendar.json` lists (`"ssr": { "prerender": ["/", "/about"] }`, `/`
- * by default) into an HTML file of the build of the browser: its `index.html`, with the HTML `render(route)` of the
+ * by default) into an HTML file of the build of the browser: the template, the `index.html` `xd build` leaves in the build of the server, with the HTML `render(route)` of the
  * entry of the server returns in place of `<!--xd-ssr-->` (and the title of a `RenderedPage` in place of its own), written as the `index.html` of the folder of the route, so
- * that a static server serves the pages already rendered. The page of `/` replaces the `index.html` of the build. Each
+ * that a static server serves the pages already rendered. Each
  * route goes through `toSameOriginPath` of `@xaendar/common`, as the request of a server does: `about` and `//about`
  * are `/about`. Its folder is named by its decoded path without the query string, which is what a static server reads
  * (`/caf%C3%A9?x=1` is written into `café/`). With `csp` in the `ssr` of `xaendar.json`, each page gets that policy
@@ -227,7 +227,7 @@ type PrerenderSite = {
  * the files listing them (`prerendered.json`, `sitemap.xml`, the redirects) hold the ones of every language. With `"url": "none"`
  * the languages share their URLs, so only the pages of the source one are written.
  *
- * The routes `xaendar.json` lists are checked before the build, but for the ones naming one of its files other than `index.html`.
+ * The routes `xaendar.json` lists are checked before the build, but for the ones naming one of its other files than `index.html`.
  *
  * Exits the process with code `1`, writing no `prerendered.json`, when the project does not render on the server, its
  * `index.html` holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files
@@ -319,12 +319,12 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
 
   // The entry of the server, as Vite names it: `.mjs` in a package not declaring "type": "module"
   const builtEntry = (await buildProject(undefined, i18n))!;
-  // Read before any page is written: the one of the root takes the place of the template of its language
+  const serverDir = (i18n?.mode ? undefined : i18n?.serverOutDir) ?? resolveSsrPaths(ssr).outDir;
   const templates = new Array<string>();
   const bases = new Array<string>();
   for (const { folder, prefix } of sites) {
     // It holds the outlet: the build exits without it
-    const template = await readFile(resolve(folder, 'index.html'), 'utf-8');
+    const template = await readFile(resolve(serverDir, relative(clientDir, folder), 'index.html'), 'utf-8');
     templates.push(template);
     bases.push(prefix ?? getBasePath(template).slice(0, -1));
   }
@@ -379,7 +379,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   const manifest: PrerenderManifest = { pages: {}, hidden: [] };
   let missing = 0;
   for (let i = 0; i < sites.length; i++) {
-    const { folder, options } = sites[i];
+    const { options } = sites[i];
     if (options) {
       console.log(`●  ${options.locale}: prerendering${options.base === undefined ? ' this language only, the source one: every language has the same URLs ("url": "none"), the server or the browser renders the others' : ''}`);
     }
@@ -412,10 +412,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
 
           redirects.push(redirect);
           console.log(`✔  ${route} → ${page.location} (${status})`);
-          // The index.html of the build is there already, holding the outlet: its page is written all the same
-          if (file !== resolve(folder, 'index.html')) {
-            continue;
-          }
+          continue;
         }
       }
 
@@ -472,7 +469,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   }
 
   // Written last: a command stopped before leaves none, and the server renders every page
-  const manifestFile = resolve((i18n?.mode ? undefined : i18n?.serverOutDir) ?? resolveSsrPaths(ssr).outDir, 'prerendered.json');
+  const manifestFile = resolve(serverDir, 'prerendered.json');
   await writeFile(manifestFile, JSON.stringify(manifest, null, 2));
   console.log(`✔  ${Object.keys(manifest.pages).length} page(s) → ${manifestFile}`);
 }
@@ -534,7 +531,7 @@ function planRoutes(listed: readonly string[], notFound: readonly string[], site
  * Gives the file of the page of each route.
  *
  * Exits the process with code `1` for a route leading outside of the folder, or whose page another one, the `index.html` of
- * the build, or another file of the command is written in place of.
+ * the folder, or another file of the command is written in place of.
  *
  * @param folder - The folder of the build of the browser, or the one of a language in it.
  * @param routes - The routes, as {@link toSameOriginPath} gives them.
@@ -557,11 +554,11 @@ function findRouteFiles(folder: string, routes: readonly string[], manifests: re
   }
 
   refuseSharedFiles(routes, files, files);
-  // The one file every build holds
-  const template = resolve(folder, 'index.html');
-  const holding = files.findIndex(file => file.startsWith(template + sep));
+  // The page of the folder itself
+  const root = resolve(folder, 'index.html');
+  const holding = files.findIndex(file => file.startsWith(root + sep));
   if (holding !== -1) {
-    exitTaken(routes[holding], template);
+    exitTaken(routes[holding], root);
   }
 
   const naming = routes.find((_route, index) => manifests.some(manifest => files[index].startsWith(manifest + sep)));
@@ -708,7 +705,7 @@ async function joinParts(page: RenderedPage): Promise<RenderedPage> {
  * template, with the policy of the project.
  *
  * @param file - The file.
- * @param template - The `index.html` of the build.
+ * @param template - The template of the pages.
  * @param page - The page.
  * @param csp - The `Content-Security-Policy` of the project.
  * @returns A promise resolving to the HTML of the page, without that policy.

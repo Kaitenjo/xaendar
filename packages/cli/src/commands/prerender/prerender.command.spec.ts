@@ -24,7 +24,7 @@ import { buildProject } from '../../utils/build-project/build-project.utils';
 import { prerenderCommand } from './prerender.command';
 
 /**
- * Temporary project directory: its build of the browser holds `index.html`, the one of the server the entry.
+ * Temporary project directory: its build of the server holds `index.html` and the entry.
  */
 let projectDir: string;
 
@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.mocked(resolveConfig).mockResolvedValue({ root: join(projectDir, 'src'), build: { outDir: '../dist/client' } } as Awaited<ReturnType<typeof resolveConfig>>);
   mkdirSync(join(projectDir, 'dist', 'client'), { recursive: true });
   mkdirSync(join(projectDir, 'dist', 'server'), { recursive: true });
-  writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<body><!--xd-ssr--></body>');
+  writeFileSync(join(projectDir, 'dist', 'server', 'index.html'), '<body><!--xd-ssr--></body>');
   writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export function render(url) { return `<app-root>${url}</app-root>`; }');
   vi.mocked(buildProject).mockResolvedValue(join(projectDir, 'dist', 'server', 'entry-server.js'));
 });
@@ -79,7 +79,7 @@ describe('prerenderCommand()', () => {
 
   it('writes the page the entry renders with its title in place of the one of index.html', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
-    writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head><title>App</title></head><body><!--xd-ssr--></body>');
+    writeFileSync(join(projectDir, 'dist', 'server', 'index.html'), '<head><title>App</title></head><body><!--xd-ssr--></body>');
     writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export function render(url) { return { html: `<app-root>${url}</app-root>`, status: 200, title: \'Home $&\' }; }');
 
     await prerenderCommand().parseAsync([], { from: 'user' });
@@ -145,7 +145,7 @@ describe('prerenderCommand()', () => {
     await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
     expect(consoleErrorSpy).toHaveBeenCalledWith('✖  The route /..%2F..%2Fescaped leads outside of the build of the browser: write the path of a page of the application.');
     expect(existsSync(join(projectDir, 'escaped'))).toBe(false);
-    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
+    expect(existsSync(join(projectDir, 'dist', 'client', 'index.html'))).toBe(false);
   });
 
   it.each([
@@ -162,7 +162,7 @@ describe('prerenderCommand()', () => {
 
     await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
     expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a segment that is an encoded slash, backslash or NUL, or on Windows a colon: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
-    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
+    expect(existsSync(join(projectDir, 'dist', 'client', 'index.html'))).toBe(false);
   });
 
   it.each(['/users/..', '/users/%2e%2e', '/users/.%2E/about?x=1', '/users/.', 'users\\..\\about'])('exits on the route %s, whose dot segment would make its page the one of another route', async route => {
@@ -174,7 +174,7 @@ describe('prerenderCommand()', () => {
 
     await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
     expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.`);
-    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
+    expect(existsSync(join(projectDir, 'dist', 'client', 'index.html'))).toBe(false);
   });
 
   it('writes a route whose segment cannot be decoded or holds an encoded dot, as it is written', async () => {
@@ -187,7 +187,7 @@ describe('prerenderCommand()', () => {
 
   it('exits when every route answers 404, listing no page, as below a folder whose entry gives no base', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/about'] } }));
-    writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head><base href="/shop/"></head><body><!--xd-ssr--></body>');
+    writeFileSync(join(projectDir, 'dist', 'server', 'index.html'), '<head><base href="/shop/"></head><body><!--xd-ssr--></body>');
     writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export const render = () => ({ html: `<p></p>`, status: 404 });');
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -319,7 +319,7 @@ describe('prerenderCommand()', () => {
 
   it('writes into each page the policy of the project, with the hashes of its inline styles', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', csp: 'default-src \'self\'' } }));
-    writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head></head><body><!--xd-ssr--></body>');
+    writeFileSync(join(projectDir, 'dist', 'server', 'index.html'), '<head></head><body><!--xd-ssr--></body>');
     writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export function render() { return \'<style>p{}</style>\'; }');
 
     await prerenderCommand().parseAsync([], { from: 'user' });
@@ -340,7 +340,7 @@ describe('prerenderCommand()', () => {
   it('keeps as they are the sequences with a dollar in the text of a page', async () => {
     const page = '<p>$& $\' $` $$</p>';
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
-    writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<body><!--xd-ssr--><footer></footer></body>');
+    writeFileSync(join(projectDir, 'dist', 'server', 'index.html'), '<body><!--xd-ssr--><footer></footer></body>');
     writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `export function render() { return ${JSON.stringify(page)}; }`);
 
     await prerenderCommand().parseAsync([], { from: 'user' });
@@ -387,7 +387,7 @@ describe('prerenderCommand()', () => {
 
     await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
     expect(consoleErrorSpy).toHaveBeenCalledWith('✖  src/entry-server does not export render(url): export the function rendering a page on the server.');
-    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
+    expect(existsSync(join(projectDir, 'dist', 'client', 'index.html'))).toBe(false);
   });
 
   describe('the route table of the entry', () => {
@@ -417,7 +417,7 @@ describe('prerenderCommand()', () => {
     it('renders the routes below the <base href> of index.html, naming them with it and writing their files without it', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true, sitemap: 'https://example.com', redirects: '_redirects' } }));
-      writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head><base href="/shop/"></head><body><!--xd-ssr--></body>');
+      writeFileSync(join(projectDir, 'dist', 'server', 'index.html'), '<head><base href="/shop/"></head><body><!--xd-ssr--></body>');
       writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `
         export const routes = [{ path: '' }, { path: 'about' }, { path: 'old', redirectTo: '/about' }, { path: '**' }];
         export function render(url) {
@@ -662,7 +662,7 @@ describe('prerenderCommand()', () => {
       expect(await list()).toEqual(['/', '/follow', '/crawler', '/bare']);
 
       // A template asking it for the whole site, but the page saying otherwise
-      writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head><meta name="robots" content="noindex"></head><body><!--xd-ssr--></body>');
+      writeFileSync(join(projectDir, 'dist', 'server', 'index.html'), '<head><meta name="robots" content="noindex"></head><body><!--xd-ssr--></body>');
       expect(await list()).toEqual(['/follow']);
     });
 
@@ -687,17 +687,16 @@ describe('prerenderCommand()', () => {
       expect(readManifest()).toEqual({ pages: {}, hidden: ['redirects.json'] });
     });
 
-    it('writes the redirect of the root as a page too, in place of the index.html of the build', async () => {
+    it('writes no page for the redirect of the root either', async () => {
       writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export function render(url) { return url === \'/\' ? { html: \'\', status: 302, location: \'/en\' } : `<app-root>${url}</app-root>`; }');
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/en'], redirects: '_redirects' } }));
 
       await prerenderCommand().parseAsync([], { from: 'user' });
 
       expect(readFileSync(join(projectDir, 'dist', 'client', '_redirects'), 'utf-8')).toBe('/ /en 302\n');
-      expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).not.toContain('<!--xd-ssr-->');
-      expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toContain('/en');
+      expect(existsSync(join(projectDir, 'dist', 'client', 'index.html'))).toBe(false);
       // The server answers the redirects itself, rendering them
-      expect(readManifest()).toEqual({ pages: { '/en': { file: 'en/index.html' } }, hidden: ['index.html', '_redirects'] });
+      expect(readManifest()).toEqual({ pages: { '/en': { file: 'en/index.html' } }, hidden: ['_redirects'] });
     });
 
     it.each([
@@ -807,6 +806,7 @@ describe('prerenderCommand()', () => {
     it('writes prerendered.json into the folder of the build of the server, empty when no page is written', async () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', outDir: 'build/server', prerender: [] } }));
       mkdirSync(join(projectDir, 'build', 'server'), { recursive: true });
+      writeFileSync(join(projectDir, 'build', 'server', 'index.html'), '<body><!--xd-ssr--></body>');
 
       await prerenderCommand().parseAsync([], { from: 'user' });
 
@@ -830,7 +830,7 @@ describe('prerenderCommand() of a project with i18n', () => {
       const server = locale.serverOutDir!;
       mkdirSync(client, { recursive: true });
       mkdirSync(server, { recursive: true });
-      writeFileSync(join(client, 'index.html'), `<html lang="${locale.locale}"><body><!--xd-ssr--></body></html>`);
+      writeFileSync(join(server, 'index.html'), `<html lang="${locale.locale}"><body><!--xd-ssr--></body></html>`);
       writeFileSync(join(server, 'entry-server.js'), 'export function render(url) { return { html: `<app-root>${url}</app-root>`, status: url.endsWith("/missing") ? 404 : 200 }; }\nexport const routes = [];');
       return join(server, 'entry-server.js');
     });
@@ -927,7 +927,7 @@ describe('prerenderCommand() of a project with i18n', () => {
       const locale = build as LocaleBuild;
       mkdirSync(locale.outDir, { recursive: true });
       mkdirSync(locale.serverOutDir!, { recursive: true });
-      writeFileSync(join(locale.outDir, 'index.html'), '<body><!--xd-ssr--></body>');
+      writeFileSync(join(locale.serverOutDir!, 'index.html'), '<body><!--xd-ssr--></body>');
       writeFileSync(join(locale.serverOutDir!, 'entry-server.js'), `
         export const routes = [{ path: '' }, { path: 'old', redirectTo: '/about' }, { path: '**' }];
         export function render(url) {
@@ -966,7 +966,8 @@ describe('prerenderCommand() of a project with i18n in the mode runtime', () => 
       const { clientDir, serverDir, locales } = build as RuntimeBuildPlan;
       for (const locale of url === 'prefix' ? locales : ['']) {
         mkdirSync(join(clientDir, locale), { recursive: true });
-        writeFileSync(join(clientDir, locale, 'index.html'), `${head}<body class="${locale}"><!--xd-ssr--></body>`);
+        mkdirSync(join(serverDir!, locale), { recursive: true });
+        writeFileSync(join(serverDir!, locale, 'index.html'), `${head}<body class="${locale}"><!--xd-ssr--></body>`);
       }
 
       writeFileSync(join(serverDir!, 'entry-server.js'), `

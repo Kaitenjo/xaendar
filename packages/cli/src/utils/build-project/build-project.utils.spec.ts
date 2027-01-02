@@ -113,7 +113,7 @@ describe('buildProject()', () => {
     expect(removeLocaleManifest).toHaveBeenCalledExactlyOnceWith(resolve('dist/server'));
   });
 
-  it('copies the index.html of the build of the browser into the build of the server once built, which empties its folder', async () => {
+  it('moves the index.html of the build of the browser into the build of the server once built, which empties its folder', async () => {
     vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server', outDir: 'build/server' } });
     vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
 
@@ -122,6 +122,8 @@ describe('buildProject()', () => {
     expect(readFile).toHaveBeenCalledWith(resolve('dist/client/index.html'));
     expect(writeFile).toHaveBeenCalledWith(resolve('build/server/index.html'), Buffer.from(TEMPLATE));
     expect(vi.mocked(writeFile).mock.invocationCallOrder[0]).toBeGreaterThan(vi.mocked(build).mock.invocationCallOrder[1]);
+    expect(rm).toHaveBeenLastCalledWith(resolve('dist/client/index.html'));
+    expect(vi.mocked(rm).mock.invocationCallOrder.at(-1)).toBeGreaterThan(vi.mocked(writeFile).mock.invocationCallOrder[0]);
   });
 
   it('exits once built when the build of the browser holds no index.html, which the server reads as the template of its pages', async () => {
@@ -209,7 +211,7 @@ describe('buildProject()', () => {
 
     expect(build).toHaveBeenLastCalledWith(expect.objectContaining({ build: expect.objectContaining({ outDir: resolve('../dist'), emptyOutDir: false }) }));
     // The pages prerendered by an older build are gone from the one of the browser
-    expect(rm).toHaveBeenCalledExactlyOnceWith(resolve('../dist/prerendered.json'), { force: true });
+    expect(rm).toHaveBeenNthCalledWith(1, resolve('../dist/prerendered.json'), { force: true });
   });
 
   it.each(['dist/server', 'dist/client/server', '../dist'])('builds the server into %s, a folder apart from the browser one or inside it', async (outDir) => {
@@ -302,7 +304,7 @@ describe('buildProject() of every language', () => {
     vi.mocked(build).mockResolvedValue({ output: [{ type: 'chunk', isEntry: true, fileName: 'entry-server.js' }] } as unknown as Awaited<ReturnType<typeof build>>);
   });
 
-  it('builds the browser and the server once, with the base and the folders of the project, and copies the template of each language', async () => {
+  it('builds the browser and the server once, with the base and the folders of the project, and moves the template of each language', async () => {
     expect(await buildProject(true, createRuntimePlan('prefix'))).toBe(resolve('dist/server/entry-server.js'));
 
     expect(createPlugins.mock.calls).toEqual([[true, { locale: 'en' }, undefined, new Map()], [undefined, { locale: 'en' }, undefined, new Map()]]);
@@ -314,10 +316,11 @@ describe('buildProject() of every language', () => {
     });
     expect(vi.mocked(writeFile).mock.calls.map(([path]) => path)).toEqual([resolve('dist/server/en/index.html'), resolve('dist/server/it/index.html')]);
     expect(vi.mocked(readFile).mock.calls.map(([path]) => path)).toEqual([resolve('dist/client/en/index.html'), resolve('dist/client/it/index.html')]);
+    expect(vi.mocked(rm).mock.calls.map(([path]) => path)).toEqual([resolve('dist/server/prerendered.json'), resolve('dist/client/en/index.html'), resolve('dist/client/it/index.html')]);
     expect(mkdir).toHaveBeenCalledWith(resolve('dist/server/it'), { recursive: true });
   });
 
-  it('copies the one template of the languages sharing their URLs', async () => {
+  it('moves the one template of the languages sharing their URLs', async () => {
     await buildProject(undefined, createRuntimePlan('none'));
 
     expect(writeFile).toHaveBeenCalledExactlyOnceWith(resolve('dist/server/index.html'), Buffer.from(TEMPLATE));
