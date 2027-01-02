@@ -1382,9 +1382,9 @@ function typeCheckNativeEvent(event: EventNode, nativeEvents: NativeEvents, cont
  * @param context - Current type-check scope.
  * @param segments - The mappings of the handler, filled in place: the whole handler onto its span (the handler alone,
  *   when it is written as is after its receiver), then finer ones, within its span.
- * @returns The resolved handler.
+ * @returns The start of the call, up to its arguments, and what closes it after them.
  */
-function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckContext, segments: LineMapping[]): string {
+function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckContext, segments: LineMapping[]): [start: string, end: string] {
   const handlerSegments = new Array<LineMapping>();
   const reserved = parseReservedHandler(handler, handlerSpan.start);
   if (reserved) {
@@ -1398,13 +1398,21 @@ function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckCo
       segments.push(receiver > 0 ? { columnStart: columnStart + receiver, columnEnd, original: { start: handlerSpan.start, end: original.end } } : handlerSegments[i]);
     }
 
-    return resolved;
+    return [`${resolved}(`, ')'];
   }
 
   const head = readHandlerHead(handler);
-  let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: 'root', preserveTypeScript: true }, handlerSegments).expression;
+  let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: 'root', preserveTypeScript: true, narrowedSignal: name => context.getNarrowedSignal(name) }, handlerSegments).expression;
   let shift = 0;
-  if (head && !resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head.name) && !context.getImportedIdentifier(head.name)) {
+  let end = ')';
+  if (resolved.startsWith('(') && resolved.endsWith(')')) {
+    /*
+      It starts with a signal an `@if` narrows, its call written first (`(root.menu(), __if12_menu.close)`): the arguments go
+      inside the parentheses, or TypeScript would call the method on no object
+    */
+    resolved = resolved.slice(0, -1);
+    end = '))';
+  } else if (head && !resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head.name) && !context.getImportedIdentifier(head.name)) {
     // A global, left as written
     resolved = `${ROOT_RECEIVER}${resolved}`;
     shift = ROOT_RECEIVER.length;
@@ -1417,11 +1425,11 @@ function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckCo
     const { columnStart, columnEnd, original } = handlerSegments[i];
     // The handler of a two-way binding, `count.set`, writes `.set` after its signal, the only part the template writes
     if (original.start < handlerSpan.end) {
-      segments.push({ columnStart: columnStart + shift, columnEnd: columnEnd + shift, original: { start: original.start, end: Math.min(original.end, handlerSpan.end) } });
+      segments.push({ columnStart: columnStart + shift, columnEnd: Math.min(columnEnd + shift, resolved.length), original: { start: original.start, end: Math.min(original.end, handlerSpan.end) } });
     }
   }
 
-  return resolved;
+  return [`${resolved}(`, end];
 }
 
 /**
@@ -1477,7 +1485,8 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
     handlerContext.addUnresolvableIdentifier('$event');
   }
 
-  let call = `${resolveHandler(handler, handlerSpan, handlerContext, segments)}(`;
+  const [start, end] = resolveHandler(handler, handlerSpan, handlerContext, segments);
+  let call = start;
 
   for (let i = 0; i < parameters.length; i++) {
     const separator = i ? ', ' : '';
@@ -1496,7 +1505,7 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
   }
 
   context.recordRenderedValue({ start: span.start, role: 'listener' });
-  const callLine = line(mappedSegments(`${call});`, span, segments));
+  const callLine = line(mappedSegments(`${call}${end};`, span, segments));
 
   return readsOwnEvent || passesEvent(parameters)
     ? [

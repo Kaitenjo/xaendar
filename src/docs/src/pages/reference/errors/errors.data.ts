@@ -60,12 +60,27 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Lexer',
-    message: '[Lexer] A listener makes one call, closed by \'"\' right after its \')\': do the rest in a method',
+    message: '[Lexer] A listener makes one call: do the rest in a method',
+    page: 'templates/events'
+  },
+  {
+    phase: 'Lexer',
+    message: '[Lexer] The value of a listener ends with its call: write \'"\' right after the \')\'',
+    page: 'templates/events'
+  },
+  {
+    phase: 'Lexer',
+    message: '[Lexer] A listener is a call, not an arrow function: write the call alone, e.g. (click)="save()"',
     page: 'templates/events'
   },
   {
     phase: 'Lexer',
     message: '[Lexer] A listener cannot call a method with ?.(: write a method that does it',
+    page: 'templates/events'
+  },
+  {
+    phase: 'Lexer',
+    message: '[Lexer] A listener cannot start with a parenthesis: write a method that does it',
     page: 'templates/events'
   },
   {

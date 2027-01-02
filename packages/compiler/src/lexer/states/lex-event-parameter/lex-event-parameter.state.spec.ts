@@ -93,7 +93,7 @@ describe('lexEventParameter', () => {
 
   it('throws when the parameter list is not closed with a double quote', () => {
     const cursor = new LexerCursor(')x');
-    expect(() => lexEventParameter(cursor, context)).toThrow('A listener makes one call, closed by \'"\' right after its \')\': do the rest in a method');
+    expect(() => lexEventParameter(cursor, context)).toThrow('A listener makes one call: do the rest in a method');
   });
 
   it('emits the parameter and transitions to CAST at the cast of a whole parameter', () => {

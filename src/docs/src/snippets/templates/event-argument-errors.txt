@@ -1,7 +1,7 @@
-(click)="save(); close()"             [Lexer] A listener makes one call, closed by '"' right after its ')': do the rest in a method
+(click)="save(); close()"             [Lexer] A listener makes one call: do the rest in a method
 (click)="select?.(1)"                 [Lexer] A listener cannot call a method with ?.(: write a method that does it
 (click)="save"                        [Lexer] (click)="save" calls no method: write a call, e.g. (click)="save()"
-(click)="() => save()"                [Lexer] Event handler cannot be empty
+(click)="() => save()"                [Lexer] A listener is a call, not an arrow function: write the call alone, e.g. (click)="save()"
 (click)="count = 0"                   [Lexer] No spaces are allowed in event handler name
 (input)="save($event.target.value)"   Property 'value' does not exist on type 'EventTarget'.
 (click)="save('a')"                   Argument of type 'string' is not assignable to parameter of type 'number'.

@@ -388,11 +388,12 @@ describe('parseReservedHandler: a handler nesting too deep', () => {
 });
 
 describe('readHandlerHead', () => {
-  it('reads the name before the first member, key, non-null assertion or tagged template of a handler, and where it is written', () => {
+  it('reads the name before the first member, key, call, non-null assertion or tagged template of a handler, and where it is written', () => {
     expect(readHandlerHead('save')).toEqual({ name: 'save', start: 0, end: 4 });
     expect(readHandlerHead('dialog.showModal')).toEqual({ name: 'dialog', start: 0, end: 6 });
     expect(readHandlerHead('dialog?.showModal')).toEqual({ name: 'dialog', start: 0, end: 6 });
     expect(readHandlerHead('handlers[kind]')).toEqual({ name: 'handlers', start: 0, end: 8 });
+    expect(readHandlerHead('dialog().close')).toEqual({ name: 'dialog', start: 0, end: 6 });
     expect(readHandlerHead('item!.select')).toEqual({ name: 'item', start: 0, end: 4 });
     expect(readHandlerHead('$event!.preventDefault')).toEqual({ name: '$event', start: 0, end: 6 });
     expect(readHandlerHead('delete!.run')).toEqual({ name: 'delete', start: 0, end: 6 });

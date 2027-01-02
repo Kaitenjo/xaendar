@@ -98,7 +98,7 @@ describe('getTemplateSemanticTokens', () => {
 
   it('colors the element refs where declared and where read, the head of a handler called on one included', async () => {
     const source = [
-      '<button (click)="dialog.showModal()" (focus)="select(field)" (blur)="dialog!.close()">{ field.value }</button>',
+      '<button (click)="dialog.showModal()" (focus)="select(field)" (blur)="dialog!.close()" (input)="dialog.animate(field).play()">{ field.value }</button>',
       '<input #field />',
       '<dialog #dialog></dialog>'
     ].join('\n');
@@ -108,6 +108,8 @@ describe('getTemplateSemanticTokens', () => {
       ['dialog', 'variable', 'readonly'],
       ['field', 'variable', 'readonly'],
       ['dialog', 'variable', 'readonly'],
+      ['dialog', 'variable', 'readonly'],
+      ['field', 'variable', 'readonly'],
       ['field', 'variable', 'readonly'],
       ['field', 'variable', 'readonly'],
       ['dialog', 'variable', 'readonly']

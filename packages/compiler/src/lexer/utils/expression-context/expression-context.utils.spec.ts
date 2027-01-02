@@ -59,7 +59,9 @@ describe('getExpressionContext', () => {
     ['the member of a name beyond ASCII', '<b (click)="menù.ap|">x</b>', 'handler@17-19: <b (click)="menù.ap($event)">x</b>'],
     ['the member of $event', '<b (click)="$event.|">x</b>', 'handler@19-19: <b (click)="$event.P($event)">x</b>'],
     ['the member of a value that may be missing', '<b (click)="dialog?.|">x</b>', 'handler@20-20: <b (click)="dialog?.P($event)">x</b>'],
-    ['the member of a value read by its key', '<b (click)="handlers[kind].|">x</b>', 'handler@27-27: <b (click)="handlers[kind].P($event)">x</b>']
+    ['the member of a value read by its key', '<b (click)="handlers[kind].|">x</b>', 'handler@27-27: <b (click)="handlers[kind].P($event)">x</b>'],
+    ['the member of what a call returns', '<b (click)="dialog().cl|">x</b>', 'handler@21-23: <b (click)="dialog().cl($event)">x</b>'],
+    ['the member of what a call with arguments returns', '<b (click)="find(a, \')\')?.items[0].|()">x</b>', 'handler@35-35: <b (click)="find(a, \')\')?.items[0].P($event)">x</b>']
   ])('closes the call of an event on its method: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
@@ -74,6 +76,9 @@ describe('getExpressionContext', () => {
     ['an argument after a cast', '<b (click)="pick(a as A, |)">x</b>', 'argument@25-25: <b (click)="pick(a as A, P, $event)">x</b>'],
     ['the first half of a conditional operator', '<b (click)="pick(busy() ? to| : 1)">x</b>', 'argument@26-28: <b (click)="pick(busy() ? to : undefined, $event)">x</b>'],
     ['the key of the method', '<b (click)="handlers[ki|]()">x</b>', 'argument@21-23: <b (click)="handlers[ki]($event)">x</b>'],
+    ['the argument of a call before the last one', '<b (click)="find(ro|).go()">x</b>', 'argument@17-19: <b (click)="find(ro, $event)">x</b>'],
+    ['the argument of a call after another', '<b (click)="find(a).go(b, ro|)">x</b>', 'argument@26-28: <b (click)="find(a).go(b, ro, $event)">x</b>'],
+    ['the argument of a call in the key of the method', '<b (click)="handlers[find(ro|)]()">x</b>', 'argument@26-28: <b (click)="handlers[find(ro)]($event)">x</b>'],
     ['nothing written in the key of a member', '<b (click)="lists[|">x</b>', 'argument@18-18: <b (click)="lists[P]($event)">x</b>']
   ])('closes the arguments of the method of an event: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);

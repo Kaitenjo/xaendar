@@ -15,7 +15,11 @@ describe('closeEventParameters', () => {
     expect(closeEventParameters(new LexerCursor(')"'), { history: [LexerState.DIRECTIVE], tokens: [] })).toBe(LexerState.DIRECTIVE_BODY);
   });
 
-  it('throws when the parenthesis is not followed by a double quote', () => {
-    expect(() => closeEventParameters(new LexerCursor(') "'), { history: [], tokens: [] })).toThrow('A listener makes one call, closed by \'"\' right after its \')\': do the rest in a method');
+  it.each([') "', ')>', ')/>', ')\n'])('tells to close the value right after the call, %j', input => {
+    expect(() => closeEventParameters(new LexerCursor(input), { history: [], tokens: [] })).toThrow('The value of a listener ends with its call: write \'"\' right after the \')\'');
+  });
+
+  it.each(['); close()"', ') + save()"', ')`a`"'])('tells that a listener makes one call when something else follows it, %j', input => {
+    expect(() => closeEventParameters(new LexerCursor(input), { history: [], tokens: [] })).toThrow('A listener makes one call: do the rest in a method');
   });
 });

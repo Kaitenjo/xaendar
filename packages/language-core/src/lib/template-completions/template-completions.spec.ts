@@ -140,6 +140,7 @@ describe('getTemplateExpressionCompletions', () => {
       'export class Cart extends CustomElement {',
       '  declare busy: ModelSignal<boolean>;',
       '  readonly Status = Status;',
+      '  find(index: number): { count: number, save(): void } { return { count: index, save() {} }; }',
       '  store?: { count: number, save(): void, inner: { run(): void } };',
       '  handlers: Record<string, { run(): void }> = {};',
       '}',
@@ -152,6 +153,9 @@ describe('getTemplateExpressionCompletions', () => {
     expect(await cartCompletionsOf('<b (click)="store?.|">x</b>')).toEqual(['inner', 'save']);
     expect(await cartCompletionsOf('<b (click)="store!.inner.ru|">x</b>')).toEqual(['run']);
     expect(await cartCompletionsOf('<b (click)="handlers[title].|">x</b>')).toEqual(['run']);
+    expect(await cartCompletionsOf('<b (click)="find(1).|">x</b>')).toEqual(['save']);
+    expect(await cartCompletionsOf('<b (click)="find(1).sa|()">x</b>')).toEqual(['save']);
+    expect(await cartCompletionsOf('<b (click)="find(tit|).save()">x</b>')).toContain('title');
     expect(await cartCompletionsOf('<b (click)="$event.|">x</b>')).toEqual(expect.arrayContaining(['preventDefault', 'target']));
     expect(await cartCompletionsOf('<b (click)="$event.|">x</b>')).not.toContain('type');
     expect(await cartCompletionsOf('<b (click)="|">x</b>')).toEqual(expect.arrayContaining(['busy', 'handlers', 'store']));

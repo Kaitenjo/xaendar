@@ -488,6 +488,18 @@ describe('generateElement', () => {
     expectValidJavascript(result);
   });
 
+  it('calls a method on what other calls return, resolving their arguments', async () => {
+    const result = await run('<div (click)="dialog()?.close()" (keydown.enter)="a().b[c()].d()" (focus)="row($event.target).go(a)" (blur)="delete(a).run()"></div>');
+
+    expect(result.functions).toEqual([
+      'function div0$on_click(context) {\n  this.dialog()?.close();\n}',
+      'function div0$on_keydown_enter(context, $event) {\n  if (_isKey($event, \'enter\', 0)) this.a().b[this.c()].d();\n}',
+      'function div0$on_focus(context, $event) {\n  this.row($event.target).go(this.a);\n}',
+      'function div0$on_blur(context) {\n  this.delete(this.a).run();\n}'
+    ]);
+    expectValidJavascript(result);
+  });
+
   it('calls on the component a method named like a reserved word', async () => {
     const result = await run('<div (click)="delete()" (focus)="void($event)" (blur)="new.run(a)"></div>');
 

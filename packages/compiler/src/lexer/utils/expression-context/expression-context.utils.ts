@@ -4,7 +4,7 @@ import { Lexer } from '../../lexer/lexer';
 import type { ExpressionContext } from '../../types/expression-context.type';
 import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
-import { findEnd } from '../balanced-text/balanced-text.utils';
+import { findClosing, findEnd } from '../balanced-text/balanced-text.utils';
 import { isIdentifierChar } from '../chars/chars.utils';
 import { outlineTemplate, writeEmptyBlock } from '../template-outline/template-outline.utils';
 import { isTriggerExpression } from '../trigger-context/trigger-context.utils';
@@ -122,9 +122,9 @@ export function getExpressionContext(source: string, offset: number, registry?: 
       // The handler is written between the double quotes after the event, up to the one closing it, if written yet: what follows the offset is dropped
       const handlerStart = tokens.findLast(token => token.type === TokenType.EVENT)!.span.end;
       const handlerEnd = source.indexOf('"', offset);
-      // The arguments start after the `(` of the call, not written yet while the method is
-      const call = before.indexOf('(', handlerStart);
-      const isPath = call === -1;
+      // The arguments start after the `(` of the call left open, not written yet while the method is
+      const call = findOpenCall(before, handlerStart);
+      const isPath = call === undefined;
       const closed = closeExpression(source, isPath ? handlerStart : call + 1, offset, ')');
       if (!closed) {
         return undefined;
@@ -138,6 +138,30 @@ export function getExpressionContext(source: string, offset: number, registry?: 
     default:
       return undefined;
   }
+}
+
+/**
+ * Finds the call the handler of an event is left in: the calls and the keys before it, closed, are part of what it is
+ * called on (`cart()`, `handlers[kind]`).
+ *
+ * @param text - The text, ending in the handler.
+ * @param start - The offset the handler starts at.
+ * @returns The offset of the `(` of the call, `undefined` when the text ends outside of any, or in a key.
+ */
+function findOpenCall(text: string, start: number): number | undefined {
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (char === '(' || char === '[') {
+      const close = findClosing(text, i);
+      if (close === undefined) {
+        return char === '(' ? i : undefined;
+      }
+
+      i = close;
+    }
+  }
+
+  return undefined;
 }
 
 /**

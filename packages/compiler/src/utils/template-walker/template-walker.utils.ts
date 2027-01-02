@@ -1,4 +1,4 @@
-import { isIdentifier } from 'typescript';
+import { type Expression, isCallExpression, isElementAccessExpression, isIdentifier, isNonNullExpression, isPropertyAccessExpression } from 'typescript';
 import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
 import { getNodeScopes } from '../../extension/utils/node-scopes/node-scopes.utils';
 import type { ExtensionNode } from '../../parser/types/nodes/extension-node.type';
@@ -15,12 +15,13 @@ import type { ElementNode } from '../../parser/types/nodes/element-node.type';
 import type { ElseIfNode } from '../../parser/types/nodes/else-if-node.type';
 import type { ElseNode } from '../../parser/types/nodes/else-node.type';
 import type { ErrorNode } from '../../parser/types/nodes/error-node.type';
+import type { EventNode } from '../../parser/types/nodes/event-node.type';
 import type { ForNode } from '../../parser/types/nodes/for-node.type';
 import type { HydrateNode } from '../../parser/types/nodes/hydrate-node.type';
 import type { IfNode } from '../../parser/types/nodes/if-node.type';
 import type { StructuralDirectiveNode } from '../../parser/types/nodes/structural-directive-node.type';
 import type { HydrateTrigger } from '../../parser/types/triggers/hydrate-trigger.type';
-import { validateExpression } from '../../parser/utils/expression-validator/expression-validator';
+import { parseReservedHandler, validateExpression } from '../../parser/utils/expression-validator/expression-validator';
 import { getForVariables } from '../../parser/utils/for-variables/for-variables.utils';
 import { isStructuralElement, visitScopeDeclarations } from '../../parser/utils/scope-declarations/scope-declarations.utils';
 import type { ComponentMetadata } from '../../types/component-metadata.type';
@@ -28,6 +29,11 @@ import type { ComponentOrDirectiveMetadata } from '../../types/component-or-dire
 import type { DirectiveMetadata } from '../../types/directive-metadata.type';
 import type { TemplateVisitor } from '../../types/template-visitor.type';
 import { getElementSelector } from '../element-selector/element-selector.utils';
+
+/**
+ * Matches the opening of a group in the handler of an event: the arguments of a call before the last, or a key.
+ */
+const HANDLER_GROUP = /[([]/;
 
 /**
  * Walks the AST of a template depth-first, invoking the callbacks of the visitor for its parts.
@@ -344,6 +350,13 @@ class TemplateWalker {
       for (let i = 0; i < bindings.events.length; i++) {
         const event = bindings.events[i];
         this._visitor.event?.(event, owner, variables);
+        if (this._visitor.expression && HANDLER_GROUP.test(event.handler)) {
+          const held = getHandlerExpressions(event);
+          for (let j = 0; j < held.length; j++) {
+            this._visitor.expression(held[j], eventVariables);
+          }
+        }
+
         for (let j = 0; j < event.parameters.length; j++) {
           this._visitor.expression?.(event.parameters[j], eventVariables);
         }
@@ -575,4 +588,27 @@ function declareVariable(scopeVariables: Set<string> | undefined, variables: Rea
   scopeVariables ??= new Set(variables);
   scopeVariables.add(name);
   return scopeVariables;
+}
+
+/**
+ * Lists the expressions the handler of an event holds: the arguments of the calls before the last (`row` in
+ * `find(row).select`) and the keys (`kind` in `handlers[kind]`). The name it is called on is told by the event.
+ *
+ * @param event - The event.
+ * @returns The expressions, the last written first.
+ */
+function getHandlerExpressions({ handler, handlerSpan }: EventNode): Expression[] {
+  const held = new Array<Expression>();
+  let node = parseReservedHandler(handler, handlerSpan.start) ?? validateExpression(handler, handlerSpan.start).node;
+  while (isCallExpression(node) || isElementAccessExpression(node) || isPropertyAccessExpression(node) || isNonNullExpression(node)) {
+    if (isCallExpression(node)) {
+      held.push(...node.arguments);
+    } else if (isElementAccessExpression(node)) {
+      held.push(node.argumentExpression);
+    }
+
+    node = node.expression;
+  }
+
+  return held;
 }

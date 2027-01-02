@@ -9,7 +9,7 @@ const HANDLER_EVENT = /(?<![\p{ID_Continue}$]|(?<!\.\.)\.)\$event(?![\p{ID_Conti
 
 /**
  * Tells whether the handler of an event, the text before its call, reads `$event`: `$event.preventDefault`,
- * `handlers[$event.type]`, `handlers[[...$event.path][0]]`, also written with a Unicode escape (`\u0024event`), as the
+ * `find($event.target).select`, `handlers[$event.type]`, `handlers[[...$event.path][0]]`, also written with a Unicode escape (`\u0024event`), as the
  * code reads it. A wider answer only declares `$event` where nothing reads it (`log['$event']`).
  *
  * @param handler - The handler, as written.

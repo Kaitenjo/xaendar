@@ -44,19 +44,34 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** A value starting with an expression followed by text or by a second expression, e.g. title="{ name } b".
 - **Fix:** Bind one expression: a template literal joins text and values, e.g. title="{ `${name} b` }". A value not starting with a brace is static, its braces kept as text.
 
-### `[Lexer] A listener makes one call, closed by '"' right after its ')': do the rest in a method`
+### `[Lexer] A listener makes one call: do the rest in a method`
 
-- **Cause:** A listener doing something after its call: another statement, (click)="save(); close()", an operator, the call of a method of the result, (click)="dialog().close()", a space before the closing quote, or no closing quote at all.
-- **Fix:** Call a single method, close the value right after it, and do the rest in the method.
+- **Cause:** A listener doing something after its call: another statement, (click)="save(); close()", or an operator, (click)="save() + close()". A method called on what another returns is one call, (click)="dialog()?.close()".
+- **Fix:** Call a single method, and do the rest in it.
+
+### `[Lexer] The value of a listener ends with its call: write '"' right after the ')'`
+
+- **Cause:** A space between the call and the quote closing the value, (click)="save() ", or no closing quote at all.
+- **Fix:** Write the double quote right after the last parenthesis: (click)="save()".
+
+### `[Lexer] A listener is a call, not an arrow function: write the call alone, e.g. (click)="save()"`
+
+- **Cause:** An arrow function as listener, (click)="() => save()" or (click)="event => save(event)", as in React.
+- **Fix:** Write the call alone: (click)="save()", with $event among its arguments when the method reads the event.
 
 ### `[Lexer] A listener cannot call a method with ?.(: write a method that does it`
 
 - **Cause:** The optional call of a method which may be missing, (click)="select?.(1)". A ?. before the name of the method is accepted, (click)="cart?.clear()".
 - **Fix:** Write a method of the component calling it, select(value) { this.onSelect?.(value); }, and call that method.
 
+### `[Lexer] A listener cannot start with a parenthesis: write a method that does it`
+
+- **Cause:** A value choosing what the method is called on, (click)="(draft() ?? saved()).open()".
+- **Fix:** Write a method of the component doing it, and call that method. A value which may be missing needs no parentheses: (click)="dialog()?.close()".
+
 ### `[Lexer] Event handler cannot be empty`
 
-- **Cause:** An arrow function as listener, such as (click)="() => go()", or an empty value, (click)="".
+- **Cause:** An empty value, (click)="".
 - **Fix:** Name a method: (click)="go()".
 
 ### `[Lexer] (click)="save" calls no method: write a call, e.g. (click)="save()"`
@@ -66,8 +81,8 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 
 ### `[Lexer] No spaces are allowed in event handler name`
 
-- **Cause:** An assignment as listener, such as (click)="open = true".
-- **Fix:** Move the assignment into a method.
+- **Cause:** An assignment as listener, such as (click)="open = true", or a space or a new line between the calls of a chain, (click)="dialog() .close()".
+- **Fix:** Move the assignment into a method. Write the calls of a chain with nothing between them.
 
 ### `[Lexer] Expected { after @import`
 

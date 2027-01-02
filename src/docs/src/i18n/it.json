@@ -4373,7 +4373,7 @@
       "events": {
         "eyebrow": "Template",
         "title": "Gestione degli eventi",
-        "lead": "Un attributo il cui nome è tra parentesi ascolta l’evento con quel nome e chiama un metodo del componente, di uno dei suoi membri, come <code>cart.clear()</code>, o di un <a href=\"/it/templates/element-refs\">element ref</a>, come <code>dialog.showModal()</code>. L’handler è sempre una singola chiamata a un metodo, i cui argomenti sono espressioni: la logica vive nella classe, dove si può leggere, tipizzare e testare.",
+        "lead": "Un attributo il cui nome è tra parentesi ascolta l’evento con quel nome e chiama un metodo del componente, di uno dei suoi membri, come <code>cart.clear()</code>, o di un <a href=\"/it/templates/element-refs\">element ref</a>, come <code>dialog.showModal()</code>. L’handler è sempre una singola chiamata, i cui argomenti sono espressioni: la logica vive nella classe, dove si può leggere, tipizzare e testare.",
         "callingAMethod": {
           "title": "Chiamare un metodo",
           "example1": "Ogni tipo di argomento",
@@ -4383,7 +4383,8 @@
           "li3": "membri del componente, variabili di un <code>@for</code> e element ref, con le loro proprietà, come in <code>color.id</code> o <code>field.value</code>;",
           "li5": "espressioni e chiamate, come <code>count() + 1</code> o <code>format(item.id)</code>, valutate quando arriva l’evento;",
           "li4": "un signal senza chiamata, che passa il signal stesso: <code>bump</code> cambia il contatore che riceve.",
-          "p2": "Il template è controllato dai tipi: <code>$event</code> ha il tipo dell’evento, un <code>MouseEvent</code> per <code>click</code> o un <code>KeyboardEvent</code> per <code>keydown</code>, e ogni argomento deve essere compatibile con il parametro del metodo."
+          "p2": "Il template è controllato dai tipi: <code>$event</code> ha il tipo dell’evento, un <code>MouseEvent</code> per <code>click</code> o un <code>KeyboardEvent</code> per <code>keydown</code>, e ogni argomento deve essere compatibile con il parametro del metodo.",
+          "p3": "Il metodo può essere quello di un oggetto restituito da un’altra chiamata, come l’oggetto tenuto da un signal: la chiamata dell’evento è l’ultima, e anche le altre, con i loro argomenti, vengono eseguite quando arriva l’evento. Dentro un <code>@if</code> che legge il signal, il suo valore non è più <code>null</code> nemmeno nel listener."
         },
         "keyEvents": {
           "title": "Eventi dei tasti",
@@ -4401,7 +4402,7 @@
         },
         "whatAHandlerCannot": {
           "title": "Cosa non può contenere un handler",
-          "p1": "Assegnazioni, arrow function, il nome di un metodo senza le parentesi, più di un’istruzione, una chiamata sul risultato di un’altra e una chiamata con <code>?.(</code> vengono rifiutati. I messaggi del lexer non sempre dicono perché, quindi eccoli, accanto all’handler che li produce:",
+          "p1": "Assegnazioni, operatori, arrow function, il nome di un metodo senza le parentesi, più di un’istruzione e una chiamata con <code>?.(</code> vengono rifiutati. Ecco i messaggi, accanto all’handler che li produce:",
           "p2": "Per tutti la soluzione è la stessa: un metodo del componente che fa il lavoro, chiamato con i valori di cui ha bisogno."
         },
         "edgeCases": {
@@ -4427,7 +4428,7 @@
           "title": "Riepilogo",
           "th1": "Sintassi",
           "th2": "Descrizione",
-          "td1": "Chiama un metodo del componente, di uno dei suoi membri o di un element ref, per ogni evento.",
+          "td1": "Chiama un metodo del componente, di uno dei suoi membri, di un element ref o di ciò che restituisce un’altra chiamata, per ogni evento.",
           "td2": "Passa l’evento, tipizzato in base al nome, o una sua proprietà.",
           "td3": "Letterali, membri, variabili di un ciclo, le loro proprietà, espressioni e chiamate.",
           "td4": "Un listener attivo solo finché vale la condizione. Vedi <a href=\"/it/templates/conditional-bindings\">Binding condizionali</a>.",
@@ -6947,16 +6948,28 @@
       "cause": "Delle graffe dove ci si aspetta il nome di un attributo, come in Svelte o in JSX: {...attrs}, che scriverebbe ogni membro di un oggetto, o {disabled}, abbreviazione di un attributo con lo stesso nome.",
       "fix": "Scrivi ogni attributo con il suo nome, disabled=\"{ disabled() }\". Per uno presente solo a volte, usa @if nel tag o un valore null."
     },
-    "[Lexer] A listener makes one call, closed by '\"' right after its ')': do the rest in a method": {
-      "cause": "Un listener che fa qualcosa dopo la sua chiamata: un’altra istruzione, (click)=\"save(); close()\", un operatore, la chiamata di un metodo del risultato, (click)=\"dialog().close()\", uno spazio prima delle virgolette di chiusura, o le virgolette di chiusura che mancano.",
-      "fix": "Chiama un solo metodo, chiudi il valore subito dopo, e fai il resto nel metodo."
+    "[Lexer] A listener makes one call: do the rest in a method": {
+      "cause": "Un listener che fa qualcosa dopo la sua chiamata: un’altra istruzione, (click)=\"save(); close()\", o un operatore, (click)=\"save() + close()\". Un metodo chiamato su quello che un altro restituisce è una sola chiamata, (click)=\"dialog()?.close()\".",
+      "fix": "Chiama un solo metodo, e fai lì il resto."
+    },
+    "[Lexer] The value of a listener ends with its call: write '\"' right after the ')'": {
+      "cause": "Uno spazio tra la chiamata e le virgolette che chiudono il valore, (click)=\"save() \", o nessuna virgoletta di chiusura.",
+      "fix": "Scrivi le virgolette subito dopo l’ultima parentesi: (click)=\"save()\"."
+    },
+    "[Lexer] A listener is a call, not an arrow function: write the call alone, e.g. (click)=\"save()\"": {
+      "cause": "Una arrow function come listener, (click)=\"() => save()\" o (click)=\"event => save(event)\", come in React.",
+      "fix": "Scrivi solo la chiamata: (click)=\"save()\", con $event tra gli argomenti quando il metodo legge l’evento."
     },
     "[Lexer] A listener cannot call a method with ?.(: write a method that does it": {
       "cause": "La chiamata opzionale di un metodo che può mancare, (click)=\"select?.(1)\". Un ?. prima del nome del metodo è accettato, (click)=\"cart?.clear()\".",
       "fix": "Scrivi un metodo del componente che lo chiama, select(value) { this.onSelect?.(value); }, e chiama quel metodo."
     },
+    "[Lexer] A listener cannot start with a parenthesis: write a method that does it": {
+      "cause": "Un valore che sceglie su cosa chiamare il metodo, (click)=\"(draft() ?? saved()).open()\".",
+      "fix": "Scrivi un metodo del componente che lo fa, e chiama quel metodo. Per un valore che può mancare le parentesi non servono: (click)=\"dialog()?.close()\"."
+    },
     "[Lexer] Event handler cannot be empty": {
-      "cause": "Una arrow function come listener, come (click)=\"() => go()\", o un valore vuoto, (click)=\"\".",
+      "cause": "Un valore vuoto, (click)=\"\".",
       "fix": "Indica un metodo: (click)=\"go()\"."
     },
     "[Lexer] (click)=\"save\" calls no method: write a call, e.g. (click)=\"save()\"": {
@@ -6964,8 +6977,8 @@
       "fix": "Aggiungi le parentesi, (click)=\"save()\", con $event fra gli argomenti quando il metodo legge l’evento: (click)=\"save($event)\"."
     },
     "[Lexer] No spaces are allowed in event handler name": {
-      "cause": "Un’assegnazione come listener, come (click)=\"open = true\".",
-      "fix": "Sposta l’assegnazione in un metodo."
+      "cause": "Un’assegnazione come listener, come (click)=\"open = true\", o uno spazio o un a capo tra le chiamate di una catena, (click)=\"dialog() .close()\".",
+      "fix": "Sposta l’assegnazione in un metodo. Scrivi le chiamate di una catena senza niente in mezzo."
     },
     "[Parser] \"ctrl\" is not a modifier of the key event \"keydown.ctrl.s\": alt, control, meta, shift or code": {
       "cause": "Un evento di tasto (keydown.… o keyup.…) con una parte prima del tasto che non è un modificatore: i modificatori sono alt, control, meta e shift, e code confronta event.code.",

@@ -4373,7 +4373,7 @@
       "events": {
         "eyebrow": "Templates",
         "title": "Event listeners",
-        "lead": "An attribute whose name is in parentheses listens to the event of that name and calls a method of the component, of one of its members, such as <code>cart.clear()</code>, or of an <a href=\"/en/templates/element-refs\">element ref</a>, such as <code>dialog.showModal()</code>. The handler is always one call to a method, whose arguments are expressions: the logic lives in the class, where it can be read, typed and tested.",
+        "lead": "An attribute whose name is in parentheses listens to the event of that name and calls a method of the component, of one of its members, such as <code>cart.clear()</code>, or of an <a href=\"/en/templates/element-refs\">element ref</a>, such as <code>dialog.showModal()</code>. The handler is always one call, whose arguments are expressions: the logic lives in the class, where it can be read, typed and tested.",
         "callingAMethod": {
           "title": "Calling a method",
           "example1": "Every kind of argument",
@@ -4383,7 +4383,8 @@
           "li3": "members of the component, variables of an <code>@for</code> and element refs, with their properties, as in <code>color.id</code> or <code>field.value</code>;",
           "li5": "expressions and calls, as in <code>count() + 1</code> or <code>format(item.id)</code>, evaluated when the event fires;",
           "li4": "a signal without the call, which passes the signal itself: <code>bump</code> changes whichever counter it receives.",
-          "p2": "The template is type-checked: <code>$event</code> has the type of the event, a <code>MouseEvent</code> for <code>click</code> or a <code>KeyboardEvent</code> for <code>keydown</code>, and each argument must fit the parameter of the method."
+          "p2": "The template is type-checked: <code>$event</code> has the type of the event, a <code>MouseEvent</code> for <code>click</code> or a <code>KeyboardEvent</code> for <code>keydown</code>, and each argument must fit the parameter of the method.",
+          "p3": "The method can be one of an object another call returns, as the one a signal holds: the call the event makes is the last one, and the others, with their arguments, run when the event fires too. Inside an <code>@if</code> reading the signal, its value is no longer <code>null</code> in the listener either."
         },
         "keyEvents": {
           "title": "Key events",
@@ -4401,7 +4402,7 @@
         },
         "whatAHandlerCannot": {
           "title": "What a handler cannot contain",
-          "p1": "Assignments, arrow functions, the name of a method without its parentheses, more than one statement, a call on the result of another and a call with <code>?.(</code> are rejected. The messages of the lexer do not always say why, so here they are, next to the handler that produces them:",
+          "p1": "Assignments, operators, arrow functions, the name of a method without its parentheses, more than one statement and a call with <code>?.(</code> are rejected. Here are the messages, next to the handler that produces them:",
           "p2": "Each of these has the same fix: a method of the component that does the work, called with the values it needs."
         },
         "edgeCases": {
@@ -4427,7 +4428,7 @@
           "title": "Summary",
           "th1": "Syntax",
           "th2": "Description",
-          "td1": "Calls a method of the component, of one of its members or of an element ref, for each event.",
+          "td1": "Calls a method of the component, of one of its members, of an element ref or of what another call returns, for each event.",
           "td2": "Passes the event, typed by its name, or one of its properties.",
           "td3": "Literals, members, variables of a loop, their properties, expressions and calls.",
           "td4": "A listener active only while the condition holds. See <a href=\"/en/templates/conditional-bindings\">Conditional bindings</a>.",
@@ -6947,16 +6948,28 @@
       "cause": "Braces where the name of an attribute is expected, as in Svelte or JSX: {...attrs}, which would write every member of an object, or {disabled}, short for an attribute of the same name.",
       "fix": "Write each attribute with its name, disabled=\"{ disabled() }\". For one present only at times, use @if in the tag or a value which is null."
     },
-    "[Lexer] A listener makes one call, closed by '\"' right after its ')': do the rest in a method": {
-      "cause": "A listener doing something after its call: another statement, (click)=\"save(); close()\", an operator, the call of a method of the result, (click)=\"dialog().close()\", a space before the closing quote, or no closing quote at all.",
-      "fix": "Call a single method, close the value right after it, and do the rest in the method."
+    "[Lexer] A listener makes one call: do the rest in a method": {
+      "cause": "A listener doing something after its call: another statement, (click)=\"save(); close()\", or an operator, (click)=\"save() + close()\". A method called on what another returns is one call, (click)=\"dialog()?.close()\".",
+      "fix": "Call a single method, and do the rest in it."
+    },
+    "[Lexer] The value of a listener ends with its call: write '\"' right after the ')'": {
+      "cause": "A space between the call and the quote closing the value, (click)=\"save() \", or no closing quote at all.",
+      "fix": "Write the double quote right after the last parenthesis: (click)=\"save()\"."
+    },
+    "[Lexer] A listener is a call, not an arrow function: write the call alone, e.g. (click)=\"save()\"": {
+      "cause": "An arrow function as listener, (click)=\"() => save()\" or (click)=\"event => save(event)\", as in React.",
+      "fix": "Write the call alone: (click)=\"save()\", with $event among its arguments when the method reads the event."
     },
     "[Lexer] A listener cannot call a method with ?.(: write a method that does it": {
       "cause": "The optional call of a method which may be missing, (click)=\"select?.(1)\". A ?. before the name of the method is accepted, (click)=\"cart?.clear()\".",
       "fix": "Write a method of the component calling it, select(value) { this.onSelect?.(value); }, and call that method."
     },
+    "[Lexer] A listener cannot start with a parenthesis: write a method that does it": {
+      "cause": "A value choosing what the method is called on, (click)=\"(draft() ?? saved()).open()\".",
+      "fix": "Write a method of the component doing it, and call that method. A value which may be missing needs no parentheses: (click)=\"dialog()?.close()\"."
+    },
     "[Lexer] Event handler cannot be empty": {
-      "cause": "An arrow function as listener, such as (click)=\"() => go()\", or an empty value, (click)=\"\".",
+      "cause": "An empty value, (click)=\"\".",
       "fix": "Name a method: (click)=\"go()\"."
     },
     "[Lexer] (click)=\"save\" calls no method: write a call, e.g. (click)=\"save()\"": {
@@ -6964,8 +6977,8 @@
       "fix": "Add the parentheses, (click)=\"save()\", with $event among the arguments when the method reads the event: (click)=\"save($event)\"."
     },
     "[Lexer] No spaces are allowed in event handler name": {
-      "cause": "An assignment as listener, such as (click)=\"open = true\".",
-      "fix": "Move the assignment into a method."
+      "cause": "An assignment as listener, such as (click)=\"open = true\", or a space or a new line between the calls of a chain, (click)=\"dialog() .close()\".",
+      "fix": "Move the assignment into a method. Write the calls of a chain with nothing between them."
     },
     "[Parser] \"ctrl\" is not a modifier of the key event \"keydown.ctrl.s\": alt, control, meta, shift or code": {
       "cause": "A key event (keydown.… or keyup.…) with a part before the key that is not a modifier: the modifiers are alt, control, meta and shift, and code matches event.code.",

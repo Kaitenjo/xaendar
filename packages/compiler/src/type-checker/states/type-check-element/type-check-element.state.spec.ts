@@ -1399,6 +1399,16 @@ describe('typeCheckElement structural directives', () => {
       expect(call.mappings).toContainEqual({ columnStart: 19, columnEnd: 23, original: at(template, 'kind') });
     });
 
+    it('reads on root the head of a handler calling a method on what other calls return, a global too, mapping each name', () => {
+      const template = '<div (click)="find(kind).go()" (focus)="getSelection().empty()"></div>';
+      const [call, selection] = run(template);
+
+      expect(call.text).toBe('root.find(root.kind).go();');
+      expect(call.mappings).toContainEqual({ columnStart: 15, columnEnd: 19, original: at(template, 'kind') });
+      expect(call.mappings).toContainEqual({ columnStart: 21, columnEnd: 23, original: at(template, 'go') });
+      expect(selection.text).toBe('root.getSelection().empty();');
+    });
+
     it('reads on root a handler named like a reserved word, resolving its keys, mapping it, its head and each name read, not its receiver', () => {
       const template = '<div (click)="delete[kind]()"></div>';
       const [call] = run(template);

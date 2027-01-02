@@ -52,6 +52,14 @@ describe('lexEventHandler', () => {
     expect(() => lexEventHandler(cursor, context)).toThrow('Event handler cannot be empty');
   });
 
+  it.each(['(a ?? b).close()"', '(user as User).save()"', '(save"'])('tells that a handler cannot start with a parenthesis, %j', input => {
+    expect(() => lexEventHandler(new LexerCursor(input), context)).toThrow('A listener cannot start with a parenthesis: write a method that does it');
+  });
+
+  it.each(['dialog()\n  .close()"', 'dialog() ?.close()"', 'cart() [0]()"'])('throws on whitespace between the calls of a chain, %j', input => {
+    expect(() => lexEventHandler(new LexerCursor(input), context)).toThrow('No spaces are allowed in event handler name');
+  });
+
   it.each(['select?.(1)"', 'cart.clear?.()"'])('throws on the optional call of the method, %j', input => {
     expect(() => lexEventHandler(new LexerCursor(input), context)).toThrow('A listener cannot call a method with ?.(: write a method that does it');
   });
@@ -69,6 +77,34 @@ describe('lexEventHandler', () => {
 
     expect(() => lexEventHandler(cursor, { history: [], tokens: [event] })).toThrow(error);
     expect(cursor.currentChar.index).toBe(handler.length - 1);
+  });
+
+  it.each([
+    ['dialog().close()"', 'dialog().close'],
+    ['dialog()?.close()"', 'dialog()?.close'],
+    ['dialog()!.close()"', 'dialog()!.close'],
+    ['cart().items[0].remove(1)"', 'cart().items[0].remove'],
+    ['find(")", \')\').go(a)"', 'find(")", \')\').go'],
+    ['a().b[c()].d(1)"', 'a().b[c()].d'],
+    ['find(\n  row,\n  1\n).go()"', 'find(\n  row,\n  1\n).go'],
+    ['a()[b]()"', 'a()[b]'],
+    ['a()()"', 'a()'],
+    ['a()"', 'a'],
+    ['a() ? b() : c()"', 'a'],
+    ['a()?b():c()"', 'a'],
+    ['a()!==b()"', 'a']
+  ])('reads the calls before the last one as part of the handler, %j', (input, handler) => {
+    expect(lexEventHandler(new LexerCursor(input), context).tokens).toEqual([{ type: TokenType.EVENT_HANDLER, parts: [handler] }]);
+  });
+
+  it.each(['() => save()"', '(a, b)=> save(a)"', 'event => save(event)"'])('tells that an arrow function is no listener, %j', input => {
+    expect(() => lexEventHandler(new LexerCursor(input), context)).toThrow('A listener is a call, not an arrow function: write the call alone, e.g. (click)="save()"');
+  });
+
+  it('leaves a group nothing closes to the errors of what follows it', () => {
+    expect(lexEventHandler(new LexerCursor('save(a'), context).state).toBe(LexerState.EVENT_PARAMETER);
+    const event = { type: TokenType.EVENT as const, parts: ['click'] as [string], span: { start: 0, end: 9 } };
+    expect(() => lexEventHandler(new LexerCursor('handlers[a"'), { history: [], tokens: [event] })).toThrow('(click)="handlers[a" calls no method');
   });
 
   it('reads the double quotes of a key as part of the path of the method', () => {

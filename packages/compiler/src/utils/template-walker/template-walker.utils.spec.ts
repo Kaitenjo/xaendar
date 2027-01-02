@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../compile/compile';
 import { getTemplateSpan } from '../../parser/utils/template-span/template-span.utils';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
-import { walkTemplate } from './template-walker.utils';
+import { namesScope, walkTemplate } from './template-walker.utils';
 import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
 import { defineExtension } from '../../extension/utils/define-extension/define-extension.utils';
 import { fakeExtension } from '../../testing/fake-extension/fake-extension.constant';
@@ -262,6 +262,22 @@ describe('walkTemplate', () => {
     expect(() => walkTemplate(parseTemplate(template), [], {})).not.toThrow();
   });
 
+  it('visits the keys of the handler of an event and the arguments of its calls before the last', () => {
+    const visits = new Array<string>();
+    const ast = parseTemplate('<a (x)="b(c, $event).d[e]!.f(g)" (y)="delete[h]()" (z)="i.j()" />');
+    walkTemplate(ast, [], { expression: (expression, variables) => visits.push(`${expression.getText()} [${[...variables].join(',')}]`) });
+
+    expect(visits).toEqual(['e [$event]', 'c [$event]', '$event [$event]', 'g [$event]', 'h [$event]']);
+    expect(() => walkTemplate(ast, [], {})).not.toThrow();
+  });
+
+  it('visits what a @render calls when it is no name', () => {
+    const visits = new Array<string>();
+    walkTemplate(parseTemplate('@render row(a); @render slots[b](c);'), [], { expression: expression => visits.push(expression.getText()) });
+
+    expect(visits).toEqual(['a', 'slots[b]', 'c']);
+  });
+
   it('visits the element refs, visible in the whole of their scope, a block or the content of an element a structural directive is applied to opening one', () => {
     const refsTemplate = [
       '<button (click)="pick(field)">{ field }</button><label><input #field /></label>',
@@ -417,5 +433,12 @@ describe('walkTemplate the nodes of an extension hold', () => {
     walkTemplate(parseTemplate('@shout (a) { }', registry), [], {}, false, registry);
 
     expect(expressions).toEqual([0, 0]);
+  });
+});
+
+describe('namesScope', () => {
+  it('tells whether an element of the template names a scope, at any depth', () => {
+    expect(namesScope(parseTemplate('<p><legacy:old-child></legacy:old-child></p>'))).toBe(true);
+    expect(namesScope(parseTemplate('<p><old-child></old-child></p>'))).toBe(false);
   });
 });

@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "An event can reach its method through other calls, as the object a signal holds: `(click)=\"dialog()?.close()\"`, `(click)=\"cart().items[0]?.remove(1)\"`. It is still one call: assignments, operators and more than one statement stay errors. An `@if` reading the signal narrows it in the listener too, and the editor completes the members of what a call returns.",
+  "it": "Un evento può arrivare al suo metodo passando per altre chiamate, come l'oggetto tenuto da un signal: `(click)=\"dialog()?.close()\"`, `(click)=\"cart().items[0]?.remove(1)\"`. Resta una sola chiamata: assegnamenti, operatori e più istruzioni sono ancora errori. Un `@if` che legge il signal lo restringe anche nel listener, e l'editor completa i membri di ciò che una chiamata restituisce."
+}

@@ -1,0 +1,6 @@
+<button (click)="dialog()?.close()">Close</button>
+<button (click)="cart().items[0]?.remove(1)">Remove one</button>
+
+@if (dialog()) {
+  <button (click)="dialog().close()">Close</button>
+}

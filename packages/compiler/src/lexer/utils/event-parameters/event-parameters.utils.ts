@@ -5,6 +5,12 @@ import { LexerTransitionFunctionContext } from '../../types/transition-function/
 import { resolveTagBodyState } from '../tag-body-state/tag-body-state.utils';
 
 /**
+ * Matches what follows the call of a listener whose value is not closed right after it: whitespace, then the quote, the
+ * end of the tag or the one of the template.
+ */
+const UNCLOSED = /\s*(?:"|\/?>|$)/y;
+
+/**
  * Ends the parameters of an event handler: consumes the `)` closing them and the `"` closing the event binding.
  *
  * @param cursor - The lexer cursor positioned right before the `)` closing the parameters.
@@ -17,7 +23,10 @@ export function closeEventParameters(cursor: LexerCursor, context: LexerTransiti
   cursor.advance();
 
   if (cursor.peek() !== DOUBLE_QUOTE) {
-    throw 'A listener makes one call, closed by \'"\' right after its \')\': do the rest in a method';
+    UNCLOSED.lastIndex = cursor.currentChar.index + 1;
+    throw UNCLOSED.test(cursor.source)
+      ? 'The value of a listener ends with its call: write \'"\' right after the \')\''
+      : 'A listener makes one call: do the rest in a method';
   }
 
   // Consume '"'

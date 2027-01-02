@@ -64,13 +64,14 @@ let visitDepth = 0;
 const SCANNER = createScanner(ScriptTarget.ESNext, true, LanguageVariant.Standard);
 
 /**
- * The tokens ending the head of a handler: its first member, key or non-null assertion, the template it tags, or the
- * end of the handler.
+ * The tokens ending the head of a handler: its first member, key, call or non-null assertion, the template it tags, or
+ * the end of the handler.
  */
 const HEAD_ENDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.DotToken,
   SyntaxKind.QuestionDotToken,
   SyntaxKind.OpenBracketToken,
+  SyntaxKind.OpenParenToken,
   SyntaxKind.ExclamationToken,
   SyntaxKind.NoSubstitutionTemplateLiteral,
   SyntaxKind.TemplateHead,
@@ -265,7 +266,7 @@ export function parseReservedHandler(handler: string, templateOffset?: number): 
 
 /**
  * Reads the head of the handler of an event: the name it starts with, which it is called on, ended by its first member,
- * key or non-null assertion, by the template it tags or by its end (`dialog` of `dialog!.showModal`, `delete` of
+ * key, call or non-null assertion, by the template it tags or by its end (`dialog` of `dialog!.showModal` and of `dialog().close`, `delete` of
  * `delete!.run`), read as the scanner of TypeScript reads it, without the comments and the whitespace around it
  * (`item /* row *\/ .select`, the signal of a two-way binding written on several lines).
  *
