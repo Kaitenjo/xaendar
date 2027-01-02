@@ -50,7 +50,7 @@ const PUBLISHER = { id: '1', repository: 'Kaitenjo/xaendar', file: 'release.yml'
 function check(registry: Partial<Registry>): ScriptResult & { commands: string[] } {
   const { read, run } = createRepository({
     'registry.json': JSON.stringify(registry),
-    'packages/language-server/package.json': '{ "name": "@xaendar/language-server", "private": true }',
+    'packages/internal/package.json': '{ "name": "@xaendar/internal", "private": true }',
     'packages/vscode-client/package.json': '{ "name": "@xaendar/vscode-client" }',
     ...Object.fromEntries(Object.keys(PACKAGES).map(name => [`packages/${name}/package.json`, JSON.stringify({ name: `@xaendar/${name}` })]))
   });

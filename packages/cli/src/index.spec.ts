@@ -22,7 +22,7 @@ vi.mock('commander', () => ({
 /**
  * The names of the commands, in the order the help lists them.
  */
-const COMMANDS = ['generate', 'add', 'new', 'start', 'build', 'prerender', 'preview', 'test', 'extract-i18n', 'import-i18n', 'update'];
+const COMMANDS = ['generate', 'add', 'new', 'start', 'build', 'prerender', 'preview', 'test', 'extract-i18n', 'import-i18n', 'language-server', 'update'];
 
 /**
  * The commands created, each one once its module is loaded.
@@ -59,6 +59,8 @@ vi.mock('./commands/test/test.command', () => ({ testCommand: () => createComman
 vi.mock('./commands/extract-i18n/extract-i18n.command', () => ({ extractI18nCommand: () => createCommand('extract-i18n') }));
 
 vi.mock('./commands/import-i18n/import-i18n.command', () => ({ importI18nCommand: () => createCommand('import-i18n') }));
+
+vi.mock('./commands/language-server/language-server.command', () => ({ languageServerCommand: () => createCommand('language-server') }));
 
 vi.mock('./commands/update/update.command', () => ({ updateCommand: () => createCommand('update') }));
 

@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli",
+    "language-server"
+  ],
+  "en": "`xd language-server` starts the language server of the templates for the editors other than VS Code: problems, completions, hover, go to definition and formatting. The documentation has the configurations of Neovim and Helix.",
+  "it": "`xd language-server` avvia il language server dei template per gli editor diversi da VS Code: errori, completamenti, hover, vai alla definizione e formattazione. La documentazione ha le configurazioni di Neovim e Helix."
+}

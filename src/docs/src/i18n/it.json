@@ -179,7 +179,7 @@
       "tools/ssr/static-components": "Componenti statici",
       "tools/ssr/deployment": "Build e deploy",
       "tools/integrations": "Integrazioni",
-      "tools/language-service": "Language service e VS Code",
+      "tools/language-service": "Language service ed editor",
       "tools/compiler-extensions": "Scrivere un’estensione del compilatore",
       "reference/api": "Riferimenti API",
       "reference/template-syntax": "Prontuario della sintassi",
@@ -6086,7 +6086,9 @@
           "td27": "<code>xd add &lt;pacchetti...&gt;</code>, <code>xd a</code>",
           "td28": "Installa pacchetti di Xaendar con la versione di quelli che il progetto ha già.",
           "td29": "<code>xd generate library &lt;nome&gt;</code>, <code>xd g l</code>",
-          "td30": "Crea un workspace per sviluppare una libreria: la libreria e un progetto che la prova."
+          "td30": "Crea un workspace per sviluppare una libreria: la libreria e un progetto che la prova.",
+          "td31": "<code>xd language-server</code>",
+          "td32": "Avvia il language server dei template, per un editor: vedi <a href=\"/it/tools/language-service\">Language service ed editor</a>."
         },
         "xdPage": {
           "title": "xd generate page",
@@ -6256,8 +6258,8 @@
       },
       "languageService": {
         "eyebrow": "Strumenti",
-        "title": "Language service e VS Code",
-        "lead": "Il repository contiene un’estensione di VS Code per i template, fatta di due parti: una grammatica per l’evidenziazione della sintassi, e un client che avvia <code>@xaendar/language-server</code>, che porta i controlli del compilatore nell’editor mentre scrivi.",
+        "title": "Language service ed editor",
+        "lead": "Il repository contiene un’estensione di VS Code per i template, fatta di due parti: una grammatica per l’evidenziazione della sintassi, e un client che avvia <code>@xaendar/language-server</code>, che porta i controlli del compilatore nell’editor mentre scrivi. Gli altri editor avviano lo stesso server con <code>xd language-server</code>.",
         "callout1": {
           "heading": "Sul Marketplace",
           "body": "L’estensione è pubblicata sul Marketplace di VS Code come <em>Xaendar Language Service</em> (<code>xaendar.language-service</code>): installala dalla vista Estensioni, oppure con <code>code --install-extension xaendar.language-service</code>. Cursor, Windsurf e VSCodium cercano in un altro registro, Open VSX. Se l’estensione non c’è, compilala in un clone del repository con <code>npm ci --ignore-scripts &amp;&amp; npm run build:schematics &amp;&amp; npm run build:projects &amp;&amp; npm run pack:projects</code>, poi dai il file <code>output/extension.vsix</code> al loro comando <em>Extensions: Install from VSIX...</em>. I messaggi del compilatore sono disponibili anche nel terminale di <code>xd start</code>, come descritto in <a href=\"/it/tools/build\">Build e plugin Vite</a>."
@@ -6288,6 +6290,15 @@
           "li8": "<strong>Link del router</strong>: in un progetto che dipende da <code>@xaendar/router</code> e registra la sua tabella, il <code>to</code> di <code>@@routerLink</code> e <code>@@prefetch</code> è completato con i path delle route, una destinazione che non corrisponde a nessuna è segnalata con il path più vicino, l’hover mostra la route e i suoi parametri, e vai alla definizione apre il suo <code>path</code> (vedi <a href=\"/it/patterns/router\">Router</a>). Gli avvisi sulla tabella stessa appaiono nella build e nel dev server, non nell’editor.",
           "li9": "<strong>Design token</strong>: in un progetto il cui <code>xaendar.json</code> elenca <code>tokens</code>, le variabili CSS sono proposte dopo <code>var(</code> e <code>style.</code>, mostrate al passaggio del mouse con i loro valori, trovate e controllate, anche nei fogli di stile, compresi quelli di Sass, Less, Stylus e PostCSS. Vedi <a href=\"/it/tools/design-tokens\">Design token</a>."
         },
+        "otherEditors": {
+          "title": "Altri editor",
+          "p1": "<code>xd language-server</code> avvia lo stesso server per qualsiasi editor che parli il Language Server Protocol, senza installare nulla: arriva con <code>@xaendar/cli</code>. Avviato nella cartella del progetto, un <code>xd</code> globale lascia il posto a quello installato nel progetto, così il server ha la versione dei suoi pacchetti. Senza un <code>xd</code> globale, scrivi <code>npx --no xd language-server</code>. Le due configurazioni qui sotto sono state provate su Linux; avviano il server in un progetto con uno <code>xaendar.json</code>, che <code>xd new</code> scrive: in un progetto che non ce l’ha basta un file con <code>{}</code>.",
+          "p2": "<strong>Neovim</strong>, dalla 0.11, in <code>init.lua</code>:",
+          "p3": "Dopo un blocco come <code>@if</code> il server chiede all’editor di riaprire i suggerimenti, con un comando di VS Code: lo definisce <code>commands</code>. Qui apre quelli di Neovim, dove <code>vim.lsp.completion.enable</code> li ha attivati: se per i completamenti usi un plugin, chiama lì la sua funzione.",
+          "p4": "<strong>Helix</strong>, in <code>languages.toml</code>:",
+          "p5": "I colori della grammatica sono dell’estensione di VS Code: altrove un template ha quelli che l’editor dà all’HTML, e quelli semantici del server se l’editor li mostra. Dopo aver aggiornato i pacchetti di Xaendar riavvia il server, che è uno di loro.",
+          "p6": "Con queste configurazioni il server parte appena apri un template, senza chiederti se ti fidi della cartella: esegue le estensioni del compilatore del progetto, e un <code>xd</code> globale esegue la CLI che il progetto ha installato. Un repository di cui non ti fidi aprilo senza queste configurazioni."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
@@ -6312,7 +6323,9 @@
           "td7": "Code action sugli import, formattazione",
           "td8": "Disponibile",
           "td9": "Pacchetto per il Marketplace",
-          "td10": "Disponibile: xaendar.language-service"
+          "td10": "Disponibile: xaendar.language-service",
+          "td11": "Altri editor",
+          "td12": "Disponibile: <code>xd language-server</code>"
         }
       },
       "compilerExtensions": {

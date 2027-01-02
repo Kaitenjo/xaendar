@@ -22,6 +22,7 @@ const COMMANDS: ReadonlyArray<{ names: readonly string[], load: () => Promise<Co
   { names: ['test', 't'], load: async () => (await import('./commands/test/test.command')).testCommand() },
   { names: ['extract-i18n'], load: async () => (await import('./commands/extract-i18n/extract-i18n.command')).extractI18nCommand() },
   { names: ['import-i18n'], load: async () => (await import('./commands/import-i18n/import-i18n.command')).importI18nCommand() },
+  { names: ['language-server'], load: async () => (await import('./commands/language-server/language-server.command')).languageServerCommand() },
   { names: ['update'], load: async () => (await import('./commands/update/update.command')).updateCommand() }
 ];
 

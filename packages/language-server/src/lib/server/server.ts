@@ -1,8 +1,6 @@
-import { TextDocument } from 'vscode-languageserver-textdocument';
-import { createConnection, ProposedFeatures, TextDocuments } from 'vscode-languageserver/node';
-import { XaendarLanguageServer } from '../server-handlers/server-handlers';
+import { startLanguageServer } from './start-language-server';
 
 /**
- * Entry point of the Xaendar language server, launched by the VS Code extension as a separate process.
+ * Entry point of the language server the VS Code extension and the Claude plugin bundle, each launching it as a process.
  */
-new XaendarLanguageServer(createConnection(ProposedFeatures.all), new TextDocuments(TextDocument)).listen();
+startLanguageServer();

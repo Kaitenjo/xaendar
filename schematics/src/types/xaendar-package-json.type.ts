@@ -29,12 +29,6 @@ export type XaendarPackageJson = PackageJson & {
      */
     dts?: boolean;
     /**
-     * Whether to build this package.
-     * Set to `false` for internal packages that are bundled inline
-     * by their consumer (for example, compiler bundled into CLI).
-     */
-    build?: boolean;
-    /**
      * The command the `README.md` of the published package gives to install it (`npm install --save-dev …`, `xd add …`):
      * `npm install <name>` by default, `false` for a package only the others install. It names too the packages the code using
      * this one imports: pnpm gives a project only the ones it declares.

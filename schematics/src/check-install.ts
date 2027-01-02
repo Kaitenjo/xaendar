@@ -8,6 +8,7 @@ import { listEntries, listFiles } from './lib/package-entries.ts';
 import { startRegistry } from './lib/package-registry.ts';
 import { readPackedPackages, type PackedPackage } from './lib/packed-packages.ts';
 import { createReadmeFiles } from './lib/readme-examples.ts';
+import { tryLanguageServer, writeServerProject } from './lib/try-language-server.ts';
 
 /**
  * The package managers an application is also installed with, besides npm: pnpm, whose packages reach only what they
@@ -223,6 +224,23 @@ async function checkServer(project: string, env: NodeJS.ProcessEnv): Promise<boo
 }
 
 /**
+ * Runs the language server as an editor does, with the command of the CLI the application installed, in a project inside it.
+ *
+ * @param application - The folder of the application.
+ * @returns A promise resolving to whether the server works.
+ */
+async function checkEditorCommand(application: string): Promise<boolean> {
+  const project = join(application, 'language-server');
+  mkdirSync(project);
+  writeServerProject(project);
+  const problems = await tryLanguageServer(project, [join(application, 'node_modules/@xaendar/cli/dist/xd.js'), 'language-server'])
+    .catch((error: Error) => [error.message]);
+  rmSync(project, { recursive: true, force: true });
+  console.log(problems.length ? `❌ Start the language server with xd language-server:\n   ${problems.join('\n   ')}` : '✅ Start the language server with xd language-server');
+  return !problems.length;
+}
+
+/**
  * Creates an application with `npm create xaendar`, which runs `xd new`, installs and builds it with the other package managers,
  * then adds the examples of the README to it, builds it, renders its pages with its server, tests it and type-checks it.
  *
@@ -258,6 +276,7 @@ async function checkApplication(registry: string, folder: string, env: NodeJS.Pr
     && await checkServer(project, env)
     && passed;
   passed = await run('Test the application', 'npx --no-install xd test', project, env) && passed;
+  passed = await checkEditorCommand(project) && passed;
   return await run('Type-check the application without skipLibCheck', 'npx --no-install tsc --noEmit -p . --skipLibCheck false', project, env) && passed;
 }
 

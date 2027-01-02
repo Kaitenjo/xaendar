@@ -32,7 +32,7 @@ const REGISTRY: Partial<Registry> = {
 function prepare(args: readonly string[], registry = REGISTRY): ScriptResult & { registry: Registry, writes: string[] } {
   const { read, run } = createRepository({
     'registry.json': JSON.stringify(registry),
-    'packages/language-server/package.json': '{ "name": "@xaendar/language-server", "private": true }',
+    'packages/internal/package.json': '{ "name": "@xaendar/internal", "private": true }',
     'packages/vscode-client/package.json': '{ "name": "@xaendar/vscode-client" }',
     ...Object.fromEntries(['core', 'forms', 'router'].map(name => [`packages/${name}/package.json`, JSON.stringify({ name: `@xaendar/${name}`, version: '1.5.2' })]))
   });

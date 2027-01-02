@@ -52,6 +52,18 @@
   <li @@htmlTranslation(key="pages.tools.languageService.theLanguageServer.li9") />
 </ul>
 
+<h2>
+  { t(i18n.translations(), 'pages.tools.languageService.otherEditors.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.languageService.otherEditors.p1") />
+<p @@htmlTranslation(key="pages.tools.languageService.otherEditors.p2") />
+<docs-code snippet="tools/neovim.lua" filename="init.lua" />
+<p @@htmlTranslation(key="pages.tools.languageService.otherEditors.p3") />
+<p @@htmlTranslation(key="pages.tools.languageService.otherEditors.p4") />
+<docs-code snippet="tools/helix.toml" filename="languages.toml" />
+<p @@htmlTranslation(key="pages.tools.languageService.otherEditors.p5") />
+<p @@htmlTranslation(key="pages.tools.languageService.otherEditors.p6") />
+
 <section class="edge-cases">
   <h2>
     { t(i18n.translations(), 'pages.tools.languageService.edgeCases.title') }
@@ -117,6 +129,12 @@
         <td>
           { t(i18n.translations(), 'pages.tools.languageService.summary.td10') }
         </td>
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.tools.languageService.summary.td11') }
+        </td>
+        <td @@htmlTranslation(key="pages.tools.languageService.summary.td12") />
       </tr>
     </tbody>
   </table>

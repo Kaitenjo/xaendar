@@ -1,0 +1,14 @@
+[language-server.xaendar]
+command = "xd"
+args = ["language-server"]
+required-root-patterns = ["xaendar.json"]
+
+[[language]]
+name = "html"
+roots = ["xaendar.json"]
+language-servers = ["xaendar", "vscode-html-language-server"]
+
+[[language]]
+name = "typescript"
+roots = ["xaendar.json", "package-lock.json", "tsconfig.json"]
+language-servers = ["typescript-language-server", "xaendar"]

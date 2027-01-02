@@ -17,7 +17,7 @@ function check(packed: Record<string, string>, extension = 'extension.vsix'): Sc
     'packages/core/package.json': '{ "name": "@xaendar/core", "version": "1.6.0" }',
     'packages/create-xaendar/package.json': '{ "name": "create-xaendar", "version": "1.6.0" }',
     'packages/forms/package.json': '{ "name": "@xaendar/forms", "version": "1.6.0" }',
-    'packages/language-server/package.json': '{ "name": "@xaendar/language-server", "version": "1.6.0", "private": true }',
+    'packages/internal/package.json': '{ "name": "@xaendar/internal", "version": "1.6.0", "private": true }',
     'packages/vscode-client/package.json': '{ "name": "@xaendar/vscode-client", "version": "1.6.0" }',
     [`output/${extension}`]: '',
     'output/create-xaendar-1.6.0.tgz': createTarball({ name: 'create-xaendar', version: '1.6.0' }),

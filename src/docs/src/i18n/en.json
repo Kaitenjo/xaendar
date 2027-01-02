@@ -179,7 +179,7 @@
       "tools/ssr/static-components": "Static components",
       "tools/ssr/deployment": "Build and deployment",
       "tools/integrations": "Integrations",
-      "tools/language-service": "Language service and VS Code",
+      "tools/language-service": "Language service and editors",
       "tools/compiler-extensions": "Writing a compiler extension",
       "reference/api": "API references",
       "reference/template-syntax": "Template syntax cheat sheet",
@@ -6086,7 +6086,9 @@
           "td27": "<code>xd add &lt;packages...&gt;</code>, <code>xd a</code>",
           "td28": "Installs packages of Xaendar with the version of the ones the project has.",
           "td29": "<code>xd generate library &lt;name&gt;</code>, <code>xd g l</code>",
-          "td30": "Creates a workspace developing a library: the library and a project testing it."
+          "td30": "Creates a workspace developing a library: the library and a project testing it.",
+          "td31": "<code>xd language-server</code>",
+          "td32": "Starts the language server of the templates, for an editor: see <a href=\"/en/tools/language-service\">Language service and editors</a>."
         },
         "xdPage": {
           "title": "xd generate page",
@@ -6256,8 +6258,8 @@
       },
       "languageService": {
         "eyebrow": "Developer tools",
-        "title": "Language service and VS Code",
-        "lead": "The repository contains a VS Code extension for templates, made of two parts: a grammar for syntax highlighting, and a client starting <code>@xaendar/language-server</code>, which brings the checks of the compiler into the editor while you type.",
+        "title": "Language service and editors",
+        "lead": "The repository contains a VS Code extension for templates, made of two parts: a grammar for syntax highlighting, and a client starting <code>@xaendar/language-server</code>, which brings the checks of the compiler into the editor while you type. The other editors start the same server with <code>xd language-server</code>.",
         "callout1": {
           "heading": "On the Marketplace",
           "body": "The extension is published on the VS Code Marketplace as <em>Xaendar Language Service</em> (<code>xaendar.language-service</code>): install it from the Extensions view, or with <code>code --install-extension xaendar.language-service</code>. Cursor, Windsurf and VSCodium search another registry, Open VSX. If the extension is not there, build it in a clone of the repository with <code>npm ci --ignore-scripts &amp;&amp; npm run build:schematics &amp;&amp; npm run build:projects &amp;&amp; npm run pack:projects</code>, then give their command <em>Extensions: Install from VSIX...</em> the file <code>output/extension.vsix</code>. The compiler messages are also available in the terminal of <code>xd start</code>, as described in <a href=\"/en/tools/build\">Build and Vite plugin</a>."
@@ -6288,6 +6290,15 @@
           "li8": "<strong>Links of the router</strong>: in a project depending on <code>@xaendar/router</code> that registers its table, the <code>to</code> of <code>@@routerLink</code> and <code>@@prefetch</code> is completed with the paths of the routes, a target matching none is reported with the closest path, hover shows the route and its parameters, and go to definition opens its <code>path</code> (see <a href=\"/en/patterns/router\">Router</a>). The warnings about the table itself show in the build and the dev server, not in the editor.",
           "li9": "<strong>Design tokens</strong>: in a project whose <code>xaendar.json</code> lists <code>tokens</code>, the custom properties are proposed after <code>var(</code> and <code>style.</code>, shown on hover with their values, found, and checked, also in the stylesheets, the ones of Sass, Less, Stylus and PostCSS too. See <a href=\"/en/tools/design-tokens\">Design tokens</a>."
         },
+        "otherEditors": {
+          "title": "Other editors",
+          "p1": "<code>xd language-server</code> starts the same server for any editor that speaks the Language Server Protocol, with nothing to install: it comes with <code>@xaendar/cli</code>. Started in the folder of the project, a global <code>xd</code> leaves it to the one the project installed, so the server has the version of its packages. Without a global <code>xd</code>, write <code>npx --no xd language-server</code>. The two configurations below were tried on Linux; they start the server in a project with a <code>xaendar.json</code>, which <code>xd new</code> writes: in a project without one, a file holding <code>{}</code> is enough.",
+          "p2": "<strong>Neovim</strong>, from 0.11, in <code>init.lua</code>:",
+          "p3": "After a block such as <code>@if</code> the server asks the editor to open the suggestions again, with a command of VS Code: <code>commands</code> defines it. Here it opens the ones of Neovim, where <code>vim.lsp.completion.enable</code> turned them on: if a plugin completes for you, call its function there.",
+          "p4": "<strong>Helix</strong>, in <code>languages.toml</code>:",
+          "p5": "The colors of the grammar belong to the VS Code extension: elsewhere a template has the ones the editor gives HTML, and the semantic ones of the server where the editor shows them. After updating the packages of Xaendar restart the server, which is one of them.",
+          "p6": "With these configurations the server starts as soon as you open a template, without asking whether you trust the folder: it runs the compiler extensions of the project, and a global <code>xd</code> runs the CLI the project installed. Open a repository you do not trust without them."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -6312,7 +6323,9 @@
           "td7": "Code actions on imports, formatting",
           "td8": "Available",
           "td9": "Marketplace package",
-          "td10": "Available: xaendar.language-service"
+          "td10": "Available: xaendar.language-service",
+          "td11": "Other editors",
+          "td12": "Available: <code>xd language-server</code>"
         }
       },
       "compilerExtensions": {

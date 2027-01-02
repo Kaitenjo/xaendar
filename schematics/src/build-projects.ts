@@ -110,12 +110,6 @@ async function buildProject(projectName: string): Promise<void> {
   const pkg = getPackageJson(projectName);
   assertPackageMetadata(projectName, pkg);
 
-  // Skip packages that are not meant to be built independently
-  if (pkg.xaendar?.build === false) {
-    console.log(`⏭️  Skip: @xaendar/${projectName} (bundled by consumer)`);
-    return;
-  }
-
   const target = pkg.xaendar?.library ? 'library' : pkg.xaendar?.target ?? 'browser';
   console.log(`\n▶ Build [${target}]: @xaendar/${projectName}`);
 

@@ -12,7 +12,7 @@ Xaendar is a TypeScript framework for building native Web Components. A componen
 - **Type-checked templates.** Bindings, events, `$event` and the inputs of child components are checked against the component class at build time.
 - **Familiar decorators.** `@WebComponent`, `@Property` for inputs, `@Event` for outputs, `@Query` for the elements of the shadow DOM and of the projected content, `@HostAttribute` and `@HostListener` for the host element.
 - **Directives.** Attribute directives (`@@name`) add behavior to an element, structural directives (`*name`) decide whether it exists.
-- **Tooling included.** A Vite plugin, a CLI that scaffolds, serves, builds and tests projects, a language server with a VS Code extension, and Sass and Less support.
+- **Tooling included.** A Vite plugin, a CLI that scaffolds, serves, builds and tests projects, a language server in a VS Code extension and, with `xd language-server`, in the other editors, and Sass and Less support.
 
 ## A quick look
 
@@ -116,7 +116,7 @@ Without the global CLI, run them in the project as `npx --no xd …`, which take
 | [`@xaendar/pwa`](packages/pwa) | An application built by Vite, with Xaendar or any other framework, usable offline and installable: a service worker storing the files of the build, updates the page is told of, the web app manifest checked |
 | [`@xaendar/storybook`](packages/storybook) | The components of a project in Storybook, one story per state: inputs changed from a panel, events logged, a reference page read from the sources |
 | [`@xaendar/language-core`](packages/language-core) | Language service features: diagnostics, completions, hover, go to definition, semantic tokens |
-| [`@xaendar/language-server`](packages/language-server) | LSP server for `.xd.component.html` templates |
+| [`@xaendar/language-server`](packages/language-server) | LSP server for `.xd.component.html` templates, which `xd language-server` starts |
 | [`@xaendar/vscode-client`](packages/vscode-client) | VS Code extension that runs the language server |
 | [`@xaendar/common`](packages/common), [`@xaendar/types`](packages/types) | Shared models, utilities and TypeScript types |
 | [`@xaendar/internals`](packages/internals) | Logic shared by the packages (styling and HTML rules, key events, models, custom element names): not a public API |

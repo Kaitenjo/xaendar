@@ -1,8 +1,7 @@
 {
   "name": "@xaendar/language-server",
   "version": "1.5.2",
-  "private": true,
-  "description": "Language server (LSP) of the Xaendar templates, bundled by the tools of the editors",
+  "description": "Language server (LSP) of the Xaendar templates: diagnostics, completions, hover, definitions and formatting, for any editor, started by xd language-server",
   "keywords": [
     "xaendar",
     "web-components",
@@ -23,7 +22,8 @@
     ".": "./src/public-api.ts"
   },
   "xaendar": {
-    "build": false
+    "target": "node",
+    "install": false
   },
   "dependencies": {
     "@xaendar/common": "1.5.2",
