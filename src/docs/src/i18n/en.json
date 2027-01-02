@@ -6196,7 +6196,17 @@
           "p1": "The server of Angular, Nuxt or Next.js writes the tags of the components with the children the page gives them, readable before any script runs; the browser defines the elements, which render their shadow root. Reserve their space in the stylesheet of the page (<code>ui-card:not(:defined) { min-height: 8rem }</code>), so that nothing moves meanwhile.",
           "li1": "<strong>Angular SSR</strong> and <strong>Nuxt</strong>, with the wrappers: nothing to do. On the server a wrapper does not import the element, whose class needs the DOM, and writes no input; in the browser the framework hydrates the tag and assigns its inputs, then the element renders.",
           "li2": "<strong>Next.js</strong>: there is no wrapper for React, whose version 19 renders custom elements on its own. Define the elements in an effect, which never runs on the server, and render the tag once they are defined: React assigns an input only to an element that already has it.",
-          "p2": "With no wrapper, the same holds for every other framework: import the components in the browser only. A server of your own, whose pages no framework hydrates, can render the components of a library declaring <code>\"ssr\": true</code> in its entry of <code>libs</code>: start Node with <code>--conditions=xaendar-server</code>, call <code>loadSignals()</code> and <a href=\"/en/reference/api/ssr/dom/loadServerDom\"><code>loadServerDom()</code></a> before importing them, and give each one to <a href=\"/en/reference/api/ssr/renderToString\"><code>renderToString()</code></a>."
+          "p2": "With no wrapper, the same holds for every other framework: import the components in the browser only.",
+          "own": {
+            "title": "A server of your own",
+            "p1": "A backend or a generator of static pages, whose HTML no framework hydrates, can write the components of a library with their shadow root, styled and readable before any script. The library declares <code>\"ssr\": true</code> in its entry of <code>libs</code>, and <code>xd build</code> adds to its package the code for the server. Install the library in the project of the server with <code>@xaendar/core</code>, <code>@xaendar/reactivity</code>, <code>@xaendar/signals</code> and <code>@xaendar/ssr</code>, all of the same version.",
+            "p2": "Start Node with <code>node --conditions=xaendar-server host.js</code>, where <code>host.js</code> is the entry of your server: without the condition it loads the code for the browser, and stops at <code>CSSStyleSheet is not defined</code>. Then <code>await renderCard({ heading: 'Shipping', closable: true }, '&lt;p&gt;Two days.&lt;/p&gt;')</code> gives the HTML of a card, to put in the page as it is.",
+            "p3": "The module of the page, bundled as its other scripts, only loads the library: each component hydrates by itself, with the inputs the server wrote. Leave <code>__XAENDAR_HYDRATION__</code> out of the configuration of that bundle.",
+            "li1": "The inputs are written in the HTML, so they hold data, not functions (see <a href=\"/en/tools/ssr/transfer-state\">Transfer state</a>). To listen to an output, the page adds its listener to the element before it loads the library: a click made before the scripts is replayed as the component hydrates.",
+            "li2": "The content of the slots is HTML your server inserts before the last end tag of the component, as <code>renderCard</code> does: <a href=\"/en/reference/api/ssr/renderToString\"><code>renderToString()</code></a> writes the component alone. That HTML is written as it is: escape the values that come from the users.",
+            "li3": "A <code>resource</code> with a <code>key</code> is not loaded again in the browser. The key is looked up in the whole page, even between components rendered apart: one key for two different values gives the first one to both, so name what it loads (<code>`product:${ id }`</code>).",
+            "li4": "With a Content Security Policy, pass the nonce of the response as the third argument, <code>renderToString(CardComponent, inputs, { nonce })</code>: it goes on the styles and on the small script that records the events before the hydration."
+          }
         },
         "frameworks": {
           "title": "Framework by framework",
@@ -6270,7 +6280,7 @@
           "li2": "Call <code>loadSignals()</code> first, and load the modules of the components with a dynamic import after it.",
           "li3": "Pass data in by assigning the inputs as properties, with the property binding of the framework, or with a public method, a module of shared signals or a Xaendar parent: never with an attribute.",
           "li4": "Listen to the outputs on the element itself, under the name of the accessor, and give them lowercase names.",
-          "li5": "Under another framework keep the components in the browser: its server does not render them."
+          "li5": "Under another framework keep the components in the browser: its server does not render them. A server of your own, whose pages no framework hydrates, can."
         }
       },
       "languageService": {

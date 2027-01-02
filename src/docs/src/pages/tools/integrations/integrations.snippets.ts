@@ -193,6 +193,50 @@ export function Profile() {
 };
 
 /**
+ * The snippet `render-card.js` of a server of its own rendering a component of a library, shown by the page
+ * tools/integrations.
+ */
+export const INTEGRATIONS_SERVER_CARD: SourceFile = {
+  name: 'render-card.js',
+  lang: 'ts',
+  code: `import { loadSignals } from '@xaendar/signals';
+import { loadServerDom } from '@xaendar/ssr/dom';
+
+// Before the modules of the components, which define their elements when they are loaded
+loadSignals();
+loadServerDom();
+
+const { renderToString } = await import('@xaendar/ssr');
+const { CardComponent } = await import('@acme/ui');
+
+/** Renders a card, with the HTML of its slots. */
+export async function renderCard(inputs, content = '') {
+  const html = await renderToString(CardComponent, inputs);
+  // The last end tag is the one of this card: its shadow root may hold other ones
+  const end = html.lastIndexOf('</ui-card>');
+  return html.slice(0, end) + content + html.slice(end);
+}`
+};
+
+/**
+ * The snippet `page.js` of the pages of that server, which hydrates their components, shown by the page
+ * tools/integrations.
+ */
+export const INTEGRATIONS_SERVER_PAGE: SourceFile = {
+  name: 'page.js',
+  lang: 'ts',
+  code: `import { loadSignals } from '@xaendar/signals';
+
+// Before the components are loaded: a click of the user may be waiting for them
+for (const card of document.querySelectorAll('ui-card')) {
+  card.addEventListener('closed', () => card.remove());
+}
+
+loadSignals();
+await import('@acme/ui');`
+};
+
+/**
  * The snippet `elements.d.ts` of an application declaring the tags of its own components, shown by the page
  * tools/integrations.
  */

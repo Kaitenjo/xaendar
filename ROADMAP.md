@@ -670,6 +670,9 @@ with their properties and events, on its own.
 - On a server the wrappers write the tag with its children and load no class: Angular SSR and Nuxt need nothing more, and
   the page *Using Xaendar with other frameworks* holds the recipe of Next.js.
 
+A server whose pages no framework hydrates renders the components of a library with `renderToString`: the recipe is on the
+same page.
+
 **Left.** Rendering the shadow root of the components on the server of another framework.
 
 ## 6. Streaming SSR
