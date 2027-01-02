@@ -6719,7 +6719,7 @@
           "li1": "<strong>in the browser</strong>: every page opens, whatever its URL, and faster with the network too, since nothing waits for the server. In a build of several HTML pages each URL opens its own (<code>about.html</code> for <code>/about</code> too), else the <code>index.html</code> of the closest folder;",
           "li2": "<strong>on the server</strong>, or prerendered: the pages always come from the network, and <code>offline.html</code> takes their place without it. They are never stored: they may hold the data of a user, who may since have signed out;",
           "li3": "<strong>the data of an API</strong>: never stored, for the same reason. Requests fail without the network, as they do without a service worker.",
-          "p2": "Only the types of file a page is made of are downloaded in advance: HTML, scripts, stylesheets, JSON, WebAssembly, images and fonts. Any other needs the network, unless <code>include</code>, below, names it: audio and video, a <code>.pdf</code>, a 3D model. <code>xd build</code> lists the ones left out, but source maps and what only servers and search engines read, such as <code>robots.txt</code>."
+          "p2": "Only the types of file a page is made of are downloaded in advance: HTML, scripts, stylesheets, JSON, WebAssembly, images and fonts. Any other needs the network, unless <code>include</code> or <code>lazy</code>, below, names it: audio and video, a <code>.pdf</code>, a 3D model. <code>xd build</code> lists the ones left out, but source maps and what only servers and search engines read, such as <code>robots.txt</code>."
         },
         "updates": {
           "title": "A new version",
@@ -6731,12 +6731,15 @@
           "title": "Settings",
           "p1": "In place of <code>true</code>, <code>pwa</code> takes an object:",
           "li1": "<code>serverPaths</code>: the paths the server answers itself, in an application rendered in the browser, such as a logout or a file it writes. Any other path opens the application. <code>*</code> stands for one segment, <code>**</code> for any number;",
-          "li2": "<code>exclude</code>: files of the build not to download in advance, written the same way. A page among them comes from the server, and needs the network. <code>xd build</code> warns about the files over 2 MB;",
+          "li2": "<code>exclude</code>: files of the build not to download in advance, written the same way. A page among them comes from the server, and needs the network. <code>xd build</code> warns about the files over 2 MB every visitor would download;",
           "li3": "<code>include</code>: files of any other type to download in advance, written the same way: <code>models/**</code> for the ones in a folder, <code>**/*.pdf</code> for a type of file in any of them. <code>exclude</code> wins over it. Audio and video then play offline too, and a document opens from a link; a link with <code>download</code>, instead, always asks the network in Chrome;",
-          "li4": "<code>offline</code>: the page shown without the network by a project rendering on the server, or with <code>pages</code> below;",
-          "li5": "<code>worker</code>: the module added to the service worker, <code>src/service-worker.ts</code> by default;",
-          "li6": "<code>file</code>: the name of the service worker, <code>service-worker.js</code> by default, always in the root of the build. An application which already had one, from another tool, gives its name here, so that the new one takes its place. Never change it after that.",
-          "li7": "<code>pages</code>: <code>\"network\"</code> when the server or a CDN changes the <code>index.html</code> of the build, with the name of the user, a nonce or a script of its own. The pages then come from the network, as the ones rendered on the server, which need no setting."
+          "li4": "<code>lazy</code>: files of any type to store the first time a page asks for them rather than in advance, written the same way: the images of a catalogue, the pages of a manual. <code>exclude</code> wins over it, and it wins over <code>include</code>;",
+          "li5": "<code>offline</code>: the page shown without the network by a project rendering on the server, or with <code>pages</code> below;",
+          "li6": "<code>worker</code>: the module added to the service worker, <code>src/service-worker.ts</code> by default;",
+          "li7": "<code>file</code>: the name of the service worker, <code>service-worker.js</code> by default, always in the root of the build. An application which already had one, from another tool, gives its name here, so that the new one takes its place. Never change it after that.",
+          "li8": "<code>pages</code>: <code>\"network\"</code> when the server or a CDN changes the <code>index.html</code> of the build, with the name of the user, a nonce or a script of its own. The pages then come from the network, as the ones rendered on the server, which need no setting.",
+          "p2": "A file of <code>lazy</code> is there without the network once it was used. A new version keeps the ones stored, and downloads again those which changed; an image the code imports changes its name with its content, so it is stored again when a page asks for it. What the first visit loads before the service worker starts is stored the next time, and a request with a query (<code>photo.jpg?v=2</code>) never is. An HTML page comes from the network, and is the one stored without it; the pages rendered on the server are never stored.",
+          "p3": "<code>lazy</code> is not for audio and video, which <code>&lt;audio&gt;</code> and <code>&lt;video&gt;</code> ask for in parts: they need <code>include</code>. Nor is it for the scripts and stylesheets the application starts with, whose names change at each version: it would not open offline until the next visit with the network."
         },
         "worker": {
           "title": "Adding code to the service worker",
@@ -8639,12 +8642,12 @@
       "cause": "The web app manifest lacks something browsers ask for: a name, a <code>start_url</code>, a <code>display</code> of an application, icons of 192 and 512 pixels, not only <code>maskable</code> or <code>monochrome</code> ones. Each line of the message names one. The application works, offline too, but is not installed.",
       "fix": "Add what the message names: for an icon, the file in the public folder and its entry in <code>icons</code>, without <code>purpose</code>; a <code>maskable</code> icon goes in an entry of its own."
     },
-    "[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to \"exclude\" if the application can do without it offline, or to \"include\" if it needs it.": {
+    "[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to \"lazy\" to store it the first time it is used, to \"exclude\" to leave it to the network, to \"include\" if the application needs it to open.": {
       "cause": "The service worker stores every file of the build a page may need, and this one is over 2 MB.",
-      "fix": "Add its path to <code>exclude</code> of <code>pwa</code> in <code>xaendar.json</code>, or to <code>include</code> when the application needs it offline: a file chosen there gives no warning."
+      "fix": "Add its path to <code>lazy</code> of <code>pwa</code> in <code>xaendar.json</code> to store it the first time a page uses it, or to <code>exclude</code> to leave it to the network. What the application needs to open, such as its main script, goes in <code>include</code>: a file chosen there gives no warning."
     },
     "[pwa] \"include\" has \"models\", which matches no file to store: write \"models/**\" for the files of a folder, \"**/*.glb\" for the ones of a type in any folder.": {
-      "cause": "A pattern of <code>include</code> in <code>pwa</code> finds no file in the build, so nothing more is stored. It is matched against the whole path of a file: <code>models</code> is not what the folder holds, and <code>*.glb</code> looks only in the root. Nor does it ever take the pages of a server, a name without an extension in the root or one starting with a dot.",
+      "cause": "A pattern of <code>include</code> or <code>lazy</code> in <code>pwa</code> finds no file in the build, so nothing more is stored. It is matched against the whole path of a file: <code>models</code> is not what the folder holds, and <code>*.glb</code> looks only in the root. Nor do they ever take the pages of a server, a name without an extension in the root or one starting with a dot.",
       "fix": "Write <code>models/**</code> for the files of a folder, <code>**/*.glb</code> for a type of file in any folder, or remove the pattern."
     },
     "Cannot find offline.html, the \"offline\" page of the plugin pwa, in <path>: write it in the public folder.": {

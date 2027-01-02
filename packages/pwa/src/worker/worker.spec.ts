@@ -47,7 +47,7 @@ type Started = {
 };
 
 /** The config of a worker, its files told by their URLs alone: the hashes are the ones of the build. */
-type Options = Partial<Omit<WorkerConfig, 'files'>> & { files?: string[] };
+type Options = Partial<Omit<WorkerConfig, 'files' | 'lazy'>> & { files?: string[], lazy?: string[] };
 
 let caches: FakeCaches;
 /** The files of the build, by path. */
@@ -59,6 +59,8 @@ let fetched: string[];
 let cacheModes: (RequestCache | undefined)[];
 let preload: string[];
 let languages: string[];
+/** What the worker goes on doing once it answered. */
+let pending: Promise<unknown>[];
 /** The pages open with a worker, and the workers they started. */
 let clients: WorkerClient[];
 
@@ -115,7 +117,8 @@ function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = tru
         request: { url: `${ORIGIN}${url}`, method, mode, destination, headers: new Headers(headers) },
         clientId: client,
         preloadResponse: preloaded && Promise.resolve(preloaded),
-        respondWith: (response: Promise<Response>) => answer = response
+        respondWith: (response: Promise<Response>) => answer = response,
+        waitUntil: (promise: Promise<unknown>) => pending.push(promise)
       } as never);
       return answer;
     },
@@ -134,8 +137,11 @@ function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = tru
   };
 }
 
-const config = (version: string, { files = ['./', 'assets/main.js', 'logo.svg'], ...options }: Options = {}, folder = '/'): WorkerConfig => ({
-  version, files: Object.fromEntries(files.map(url => [url, hash(built[new URL(url, `${ORIGIN}${folder}`).pathname])])), assets: ['assets/'], pages: 'shell', serverPaths: [], excludedPages: [], ...options
+/** The files of the build by their hashes, as the plugin writes them. */
+const hashes = (urls: string[], folder: string) => Object.fromEntries(urls.map(url => [url, hash(built[new URL(url, `${ORIGIN}${folder}`).pathname])]));
+
+const config = (version: string, { files = ['./', 'assets/main.js', 'logo.svg'], lazy = [], ...options }: Options = {}, folder = '/'): WorkerConfig => ({
+  version, files: hashes(files, folder), lazy: hashes(lazy, folder), assets: ['assets/'], pages: 'shell', serverPaths: [], excludedPages: [], ...options
 });
 
 /** Installs and activates a version, with the files of the build. */
@@ -154,6 +160,7 @@ beforeEach(() => {
   cacheModes = [];
   preload = [];
   languages = ['fr', 'it-IT'];
+  pending = [];
   clients = [];
   built = {};
   server = {};
@@ -568,6 +575,167 @@ describe('runServiceWorker', () => {
     expect(await ask(second, 'old')).toEqual(['older']);
     expect(await second.message({ type: 'mine' })).toEqual([]);
     expect(await second.message(undefined)).toEqual([]);
+  });
+});
+
+describe('the files stored once they are used', () => {
+  const lazy = ['images/a.png', 'images/b.png', 'help/one.html'];
+
+  /** Asks for a file as a page does, waiting for what the worker stores. */
+  const use = async (worker: Started, url: string, init?: Parameters<Started['ask']>[1]) => {
+    const body = await read(worker.ask(url, init));
+    await Promise.all(pending);
+    return body;
+  };
+
+  /** The paths a version stored, but the entries of its own. */
+  const stored = (version: string) => Array.from(caches.stores.get(`pwa|/|${version}`)!.keys()).map(url => url.slice(ORIGIN.length)).filter(path => !path.startsWith('/pwa-')).sort();
+
+  beforeEach(() => {
+    publish('/images/a.png', 'a', 'image/png');
+    publish('/images/b.png', 'b', 'image/png');
+    publish('/help/one.html', 'one', 'text/html');
+    // As hosts serve a page
+    server['/help/one'] = server['/help/one.html'];
+  });
+
+  it('are left out of the installation, then asked for once', async () => {
+    const worker = await release('1', { lazy });
+    expect(stored('1')).toEqual(['/', '/assets/main.js', '/logo.svg']);
+    fetched = [];
+    cacheModes = [];
+    expect(await use(worker, '/images/a.png')).toBe('a');
+    expect(await use(worker, '/images/a.png')).toBe('a');
+    // The browser may have the one of the version before
+    expect([fetched, cacheModes]).toEqual([['/images/a.png'], ['no-cache']]);
+    server = {};
+    expect(await use(worker, '/images/a.png')).toBe('a');
+    await expect(worker.ask('/images/b.png')).rejects.toThrow('Failed to fetch');
+  });
+
+  it('are stored only as the build wrote them', async () => {
+    const worker = await release('1', { lazy });
+    server['/images/a.png'] = text('of a user', 'image/png');
+    server['/images/b.png'] = text('none', 'text/plain', 404);
+    expect(await use(worker, '/images/a.png')).toBe('of a user');
+    expect(await use(worker, '/images/b.png')).toBe('none');
+    expect(await use(worker, '/images/b.png?size=2')).toBeUndefined();
+    expect(stored('1')).toEqual(['/', '/assets/main.js', '/logo.svg']);
+  });
+
+  it('are shown by a browser whose disk is full', async () => {
+    const worker = await release('1', { lazy });
+    const { open } = caches;
+    caches.open = async name => ({ ...await open.call(caches, name), put: async () => Promise.reject(new DOMException('full', 'QuotaExceededError')) });
+    expect(await use(worker, '/images/a.png')).toBe('a');
+  });
+
+  it('are left to the browser when asked for in parts', async () => {
+    const worker = await release('1', { lazy }, '/', slice);
+    await use(worker, '/images/a.png');
+    expect(worker.ask('/images/a.png', { headers: { range: 'bytes=0-' } })).toBeUndefined();
+  });
+
+  it('are brought by a new version to its own content, when the one before holds them', async () => {
+    const first = await release('1', { lazy });
+    for (const url of ['/images/a.png', '/images/b.png']) {
+      await use(first, url);
+    }
+
+    await use(first, '/help/one', { mode: 'navigate' });
+    publish('/images/b.png', 'b of 2', 'image/png');
+    publish('/images/c.png', 'c', 'image/png');
+    fetched = [];
+    await release('2', { lazy: [...lazy, 'images/c.png'] });
+    expect(fetched.sort()).toEqual(['/', '/help/one.html', '/images/b.png']);
+    expect(stored('2')).toEqual(['/', '/assets/main.js', '/help/one.html', '/images/a.png', '/images/b.png', '/logo.svg']);
+    server = {};
+    const second = start(scope => runServiceWorker(scope, config('2', { lazy })));
+    expect(await use(second, '/images/b.png')).toBe('b of 2');
+  });
+
+  it('never stop the installation of a new version', async () => {
+    const first = await release('1', { lazy });
+    await use(first, '/images/a.png');
+    await use(first, '/help/one', { mode: 'navigate' });
+    publish('/images/a.png', 'a of 2', 'image/png');
+    server['/images/a.png'] = text('of 1 still', 'image/png');
+    server['/help/one.html'] = text('gone', 'text/html', 500);
+    await release('2', { lazy });
+    expect(stored('2')).toEqual(['/', '/assets/main.js', '/logo.svg']);
+  });
+
+  it('leave the disk to what a new version cannot do without', async () => {
+    const first = await release('1', { lazy });
+    await use(first, '/images/a.png');
+    await use(first, '/images/b.png');
+    publish('/assets/new.js', 'new');
+    const { open } = caches;
+    let room = 4;
+    caches.open = async name => {
+      const { match, put } = await open.call(caches, name);
+      return { match, put: async (url, response) => room-- > 0 ? put(url, response) : Promise.reject(new DOMException('full', 'QuotaExceededError')) };
+    };
+    const second = start(scope => runServiceWorker(scope, config('2', { files: ['./', 'logo.svg', 'assets/new.js'], lazy: ['images/a.png', 'images/b.png'] })));
+    await second.send('install');
+    expect(stored('2')).toEqual(['/', '/assets/new.js', '/logo.svg']);
+    expect(await use(second, '/images/a.png')).toBe('a');
+  });
+
+  it('go on being stored when a version stores them in advance, and the other way round', async () => {
+    const files = ['./', 'assets/main.js', 'logo.svg'];
+    await release('1', { files: [...files, 'images/a.png'] });
+    fetched = [];
+    await release('2', { files, lazy });
+    expect(stored('2')).toContain('/images/a.png');
+    await release('3', { files: [...files, 'images/a.png', 'images/b.png'] });
+    expect(fetched.sort()).toEqual(['/', '/', '/images/b.png']);
+  });
+
+  it('are pages of the server while it answers', async () => {
+    const worker = await release('1', { lazy });
+    const open = () => use(worker, '/help/one', { mode: 'navigate' });
+    expect(await open()).toBe('one');
+    server['/help/one'] = text('one of now', 'text/html');
+    expect(await open()).toBe('one of now');
+    server = {};
+    expect(await open()).toBe('one');
+    caches.stores.get('pwa|/|1')!.delete(`${ORIGIN}/help/one.html`);
+    await expect(open()).rejects.toThrow('Failed to fetch');
+  });
+
+  it('are not pages of the version before once a new one takes over, until their scripts tell', async () => {
+    await release('1', { lazy });
+    clients = [{ id: 'home', type: 'window', url: `${ORIGIN}/` }, { id: 'help', type: 'window', url: `${ORIGIN}/help/one` }];
+    publish('/assets/next.js', 'next');
+    const worker = await release('2', { files: ['./', 'assets/next.js'], lazy });
+    const compare = async (client: string, script: string) => (await worker.message({ type: 'pwa:version', scripts: [`${ORIGIN}${script}`] }, client))[0];
+    expect(await compare('home', '/assets/next.js')).toBe('older');
+    expect(await compare('help', '/assets/next.js')).toBe('same');
+    expect(await compare('help', '/assets/main.js')).toBe('older');
+  });
+
+  it('are never the page an application with none at its root opens at', async () => {
+    publish('/it/', 'pagina', 'text/html');
+    publish('/en/', 'page', 'text/html');
+    const open = async (options: Options) => {
+      const worker = await release('1', options);
+      const { '/': _, ...others } = server;
+      server = others;
+      const answer = (await worker.ask('/', { mode: 'navigate' }))!;
+      return answer.type === 'error' ? 'error' : answer.headers.get('location');
+    };
+    expect(await open({ files: ['en/'], lazy: ['it/'] })).toBe(`${ORIGIN}/en/`);
+    expect(await open({ files: [], lazy: ['it/', 'en/'] })).toBe('error');
+  });
+
+  it('are documents opened by a link among the pages of the server too', async () => {
+    publish('/terms.pdf', 'terms', 'application/pdf');
+    const worker = await release('1', { files: ['offline.html'], lazy: ['terms.pdf'], pages: 'network', offline: 'offline.html' });
+    const open = (preload?: Response) => use(worker, '/terms.pdf', { mode: 'navigate', preload });
+    expect(await open(new Response('terms'))).toBe('terms');
+    server = {};
+    expect(await open()).toBe('terms');
   });
 });
 

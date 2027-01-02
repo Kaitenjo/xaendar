@@ -18,4 +18,8 @@ export type BuildFile = {
    * Its size, in bytes.
    */
   readonly size: number;
+  /**
+   * Whether it is stored the first time a page asks for it, rather than in advance.
+   */
+  readonly lazy: boolean;
 };

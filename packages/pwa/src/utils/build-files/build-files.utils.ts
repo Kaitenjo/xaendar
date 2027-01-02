@@ -57,20 +57,22 @@ export function listFolders(files: readonly BuildFile[]): string[] {
  * Lists the files of a build the service worker stores.
  *
  * @param dir - The folder of the build.
- * @param patterns - The ones of the files left out and of the ones stored whatever their type: the first win.
+ * @param patterns - The ones of the files left out and of the ones stored whatever their type, when a page
+ *   asks for them (`lazy`) or in advance (`include`): the first of the three wins.
  * @param pages - Whether its HTML files are stored: the pages of the server are not, but the ones `keep` names.
- * @param keep - The files stored whatever they are.
+ * @param keep - The files stored in advance whatever they are.
  * @returns The files, sorted by path.
  */
-export function listBuildFiles(dir: string, { exclude = [], include = [] }: Pick<PwaOptions, 'exclude' | 'include'>, pages: boolean, keep: readonly string[] = []): BuildFile[] {
+export function listBuildFiles(dir: string, { exclude = [], include = [], lazy = [] }: Pick<PwaOptions, 'exclude' | 'include' | 'lazy'>, pages: boolean, keep: readonly string[] = []): BuildFile[] {
   const isExcluded = createMatcher(exclude);
   const isIncluded = createMatcher(include);
+  const isLazy = createMatcher(lazy);
   return listPaths(dir)
-    .filter(path => keep.includes(path) || (isStorable(path, pages) && (APPLICATION_FILE.test(path) || isIncluded(path)) && !isExcluded(path)))
+    .filter(path => keep.includes(path) || (isStorable(path, pages) && (APPLICATION_FILE.test(path) || isIncluded(path) || isLazy(path)) && !isExcluded(path)))
     .sort()
     .map(path => {
       const content = readFileSync(join(dir, path));
-      return { path, url: toUrl(path), hash: hash(content), size: content.length };
+      return { path, url: toUrl(path), hash: hash(content), size: content.length, lazy: !keep.includes(path) && isLazy(path) };
     });
 }
 

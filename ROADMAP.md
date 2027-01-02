@@ -818,10 +818,10 @@ there for the others. A playground compiling templates in the page: it needs the
 ## 18. PWA and service worker
 
 **Done.** `@xaendar/pwa`, a package of its own any project built by Vite can use, and `xd add pwa`: a service worker
-written by the build (no Workbox) storing its files, the lazy chunks included, the ones of
-any other type `include` names, a store telling the page of a new
-version, the web app manifest linked and checked, an offline page for the applications rendered on the server, one
-worker per language, `"remove": true` to give it up.
+written by the build (no Workbox) storing its files, the lazy chunks included, the ones of any other type `include`
+names and, the first time they are used, the ones of `lazy`, a store telling the page of a new version, the web app
+manifest linked and checked, an offline page for the applications rendered on the server, one worker per language,
+`"remove": true` to give it up.
 
 **Left out.** Storing the answers of an API or the pages of a server, which may hold the data of a user; sending push
 notifications and background sync, for the `src/service-worker.ts` of the project; making the icons.

@@ -38,6 +38,14 @@ export type PwaOptions = {
    */
   readonly include?: readonly string[];
   /**
+   * The files of the build stored the first time a page asks for them rather than in advance, whatever their type, written as `exclude`,
+   * which wins over it, as it does over `include`: the images of a catalogue, the pages of a manual. A new version keeps the ones stored,
+   * and downloads again the ones which changed. What the first visit loads before the service worker starts is stored the next time, and
+   * a request with a query never is. Not for what `<audio>` and `<video>` play, asked for in parts (`include` is), nor for the scripts
+   * and stylesheets the application starts with, whose names change: it would not open offline after a new version.
+   */
+  readonly lazy?: readonly string[];
+  /**
    * A module added to the service worker, for what it does not do: push notifications, the answers of an API stored. Relative to
    * the root of Vite. Defaults to `service-worker.ts` (or `.js`), there or in its `src`, when there is one. Its `fetch` listeners run
    * first: a request they answer is theirs.

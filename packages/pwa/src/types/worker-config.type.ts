@@ -12,6 +12,10 @@ export type WorkerConfig = {
    */
   readonly files: Readonly<Record<string, string>>;
   /**
+   * The files stored the first time a page asks for them, written as `files`.
+   */
+  readonly lazy: Readonly<Record<string, string>>;
+  /**
    * The folders of the files the bundler wrote, whose names change with their content, `assets/` by default: the ones of the
    * previous version are looked for there, for the pages opened with it, scripts and stylesheets anywhere. An empty one is the root of the
    * application, of which only the files the browser loads by itself (an image, a font) are, never what the application asks for with

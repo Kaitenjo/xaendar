@@ -1,6 +1,6 @@
 import type { PageVersion } from '../types/page-version.type';
 import type { WorkerConfig } from '../types/worker-config.type';
-import type { WorkerClient, WorkerScope } from '../types/worker-scope.type';
+import type { WorkerClient, WorkerFetchEvent, WorkerScope } from '../types/worker-scope.type';
 
 /**
  * What the names of the caches start with, followed by the path of the application and the version: several applications, or
@@ -61,14 +61,15 @@ type StoredVersion = {
  * @param config - What the build tells about its version.
  * @param cut - {@link slice}, which answers with a part of a file, given by a build storing what browsers ask for in parts.
  */
-export function runServiceWorker(scope: WorkerScope, { version, files: hashes, assets, pages, offline, serverPaths, excludedPages }: WorkerConfig, cut?: typeof slice): void {
+export function runServiceWorker(scope: WorkerScope, { version, files: hashes, lazy, assets, pages, offline, serverPaths, excludedPages }: WorkerConfig, cut?: typeof slice): void {
   const { caches } = scope;
   const base = readBase(scope);
   const prefix = cachePrefix(base);
   const name = `${prefix}${version}`;
   const listUrl = new URL(LIST, base).href;
   const olderPagesUrl = new URL(OLDER_PAGES, base).href;
-  const files = new Map(Object.entries(hashes).map(([url, hash]) => [new URL(url, base).href, hash]));
+  const files = new Map(Object.entries({ ...hashes, ...lazy }).map(([url, hash]) => [new URL(url, base).href, hash]));
+  const lazyFiles = new Set(Object.keys(lazy).map(url => new URL(url, base).href));
   const folders = assets.map(folder => new URL(folder, base).href);
   const offlineUrl = offline && new URL(offline, base).href;
   const excluded = new Set(excludedPages.map(url => new URL(url, base).href));
@@ -146,8 +147,9 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     }
 
     const file = findPage(url);
+    // A lazy page comes from the server, already of the version it has: answered from here, it would count as older (see `findOlderPages`).
     // A path like the one of a file (`report.pdf`) may be one the build does not know
-    return excluded.has(file) ? undefined : { file, asksServer: !files.has(file) || (file !== url && /\.[^/]*$/.test(path)) };
+    return excluded.has(file) ? undefined : { file, asksServer: !files.has(file) || lazyFiles.has(file) || (file !== url && /\.[^/]*$/.test(path)) };
   };
 
   /**
@@ -193,14 +195,14 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
 
   /**
    * Finds the page an application with none at its root opens at, when the server, which would tell, cannot be reached: the one of
-   * a language of the user, else the first.
+   * a language of the user, else the first. Never a lazy one, which may not be stored.
    *
-   * @returns The URL of the page.
+   * @returns The URL of the page, `undefined` when they all are lazy.
    */
-  const findHome = (): string => {
-    const folders = Array.from(files.keys()).filter(url => url.endsWith('/'));
+  const findHome = (): string | undefined => {
+    const folders = Array.from(files.keys()).filter(url => url.endsWith('/') && !lazyFiles.has(url));
     const languages = scope.navigator.languages.flatMap(language => [language, language.split('-')[0]]).map(language => new URL(`${language}/`, base).href);
-    return languages.find(url => files.has(url)) ?? folders[0];
+    return languages.find(url => folders.includes(url)) ?? folders[0];
   };
 
   /**
@@ -245,28 +247,69 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     const previous = await findPrevious();
     const known: Partial<Record<string, string>> = await previous?.list.json() ?? {};
     const cache = await caches.open(name);
-    const entries = Array.from(files);
-    try {
-      const changes = await Promise.all(entries.filter(([url]) => PAGE.test(url)).map(async ([url, hash]) => {
+    /**
+     * Stores some files. One stored once it is used is so again only if the version before holds it, and its failure costs only the file.
+     *
+     * @param isChosen - Tells, by its URL, whether a file is one of them.
+     * @param mode - `no-cache`, to copy what did not change and download the content of now of the others, or `reload` for the headers of
+     *   now too: a browser keeps some of the ones it has when the server answers 304, and some servers send few of them with it.
+     * @returns Whether the {@link POLICIES} of one of them changed.
+     */
+    const store = async (isChosen: (url: string) => boolean, mode: 'no-cache' | 'reload'): Promise<boolean> => {
+      const changes = await Promise.all(Array.from(files).filter(([url]) => isChosen(url)).map(async ([url, hash]) => {
+        const isLazy = lazyFiles.has(url);
         const before = await previous?.cache.match(url, MATCH);
-        const page = await download(scope, url, hash, 'reload');
-        await cache.put(url, page);
-        return !!before && POLICIES.some(policy => before.headers.get(policy) !== page.headers.get(policy));
+        if (isLazy && !before) {
+          return false;
+        }
+
+        try {
+          // Any code of the origin writes in a cache: what an XSS changed there is not carried from a version to the next
+          const isSame = before && mode === 'no-cache' && known[url] === hash && await hasHash(before, hash);
+          const file = isSame ? before : await check(await scope.fetch(url, { cache: mode }), url, hash);
+          await cache.put(url, file);
+          return !!before && POLICIES.some(policy => before.headers.get(policy) !== file.headers.get(policy));
+        } catch (error) {
+          if (isLazy) {
+            return false;
+          }
+
+          throw error;
+        }
       }));
-      const hasNewPolicies = changes.includes(true);
-      await Promise.all(entries.filter(([url]) => !PAGE.test(url)).map(async ([url, hash]) => {
-        const copy = known[url] === hash && !hasNewPolicies ? await previous?.cache.match(url, MATCH) : undefined;
-        // Any code of the origin writes in a cache: what an XSS changed there is not carried from a version to the next
-        await cache.put(url, copy && await hasHash(copy, hash) ? copy : await download(scope, url, hash, hasNewPolicies ? 'reload' : 'no-cache'));
-      }));
+      return changes.includes(true);
+    };
+
+    try {
+      const mode = await store(url => PAGE.test(url), 'reload') ? 'reload' : 'no-cache';
+      await store(url => !PAGE.test(url) && !lazyFiles.has(url), mode);
       // Response.json() is missing in Safari 16
       await cache.put(listUrl, new Response(JSON.stringify(Object.fromEntries(files))));
+      // Last, since they may fill the disk: what the version cannot do without is stored
+      await store(url => !PAGE.test(url) && lazyFiles.has(url), mode);
     } catch (error) {
       await caches.delete(name);
       throw error;
     }
 
     await scope.skipWaiting();
+  };
+
+  /**
+   * Stores what the server answered with, when it is one of the files stored once they are used.
+   *
+   * @param event - The event of the request.
+   * @param url - The URL of the file.
+   * @param response - The answer.
+   * @returns The answer, at once and whatever it is: only the file of the build is stored.
+   */
+  const keep = (event: WorkerFetchEvent, url: string, response: Response): Response => {
+    if (lazyFiles.has(url)) {
+      // Another content, a 404 or a full disk: the file goes on needing the network
+      event.waitUntil(check(response.clone(), url, files.get(url)!).then(async file => (await caches.open(name)).put(url, file)).catch(() => undefined));
+    }
+
+    return response;
   };
 
   /**
@@ -338,7 +381,7 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
             try {
               const preloaded = await event.preloadResponse;
               // Firefox gives an error response where the other browsers reject
-              return preloaded && preloaded.type !== 'error' ? preloaded : await scope.fetch(request);
+              return keep(event, url, preloaded && preloaded.type !== 'error' ? preloaded : await scope.fetch(request));
             } catch (error) {
               return await read(file) ?? (offlineUrl ? await read(offlineUrl) : undefined) ?? Promise.reject(error);
             }
@@ -357,11 +400,12 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       event.respondWith((async () => {
         if (asksServer) {
           try {
-            return await scope.fetch(request);
+            return keep(event, file, await scope.fetch(request));
           } catch {
             // Without the network it is a page of the application
             if (!files.has(file)) {
-              return Response.redirect(findHome());
+              const home = findHome();
+              return home ? Response.redirect(home) : Response.error();
             }
           }
         }
@@ -374,9 +418,10 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     }
 
     const isStored = files.has(url);
+    const isLazy = lazyFiles.has(url);
     const range = request.headers.get('range');
-    // A part of a file (a video) is no answer to store, and only a file stored can be cut
-    if (search || (range && !(cut && isStored))) {
+    // A part of a file (a video) is no answer to store, and only a file stored in advance can be cut
+    if (search || (range && !(cut && isStored && !isLazy))) {
       return;
     }
 
@@ -389,7 +434,12 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
           return range && cut ? cut(file, range) : file;
         }
 
-        return isStored ? scope.fetch(request) : findUnstored(request, url);
+        if (!isStored) {
+          return findUnstored(request, url);
+        }
+
+        // The cache of the browser may hold the file of the version before, which would never be stored
+        return isLazy ? keep(event, url, await scope.fetch(request, { cache: 'no-cache' })) : scope.fetch(request);
       })());
     }
   });
@@ -484,19 +534,15 @@ async function hasHash(response: Response, hash: string): Promise<boolean> {
 }
 
 /**
- * Downloads a file of the build.
+ * Checks what the server answered with for a file of the build.
  *
- * @param scope - The global scope of the worker.
+ * @param response - The answer.
  * @param url - The URL of the file.
  * @param hash - The hash of its content in the build.
- * @param mode - `no-cache`, for the content of now, or `reload` for the headers of now too: a browser keeps some of the ones it has when
- *   the server answers 304, and some servers send few of them with it.
  * @returns The answer, to be stored.
- * @throws When the server does not answer with that very file, so that the version is not installed: the browser tries again later,
- *   and the one before it goes on.
+ * @throws When it is not that very file: a version is then not installed, the browser tries again later, and the one before it goes on.
  */
-async function download(scope: WorkerScope, url: string, hash: string, mode: 'no-cache' | 'reload'): Promise<Response> {
-  const response = await scope.fetch(url, { cache: mode });
+async function check(response: Response, url: string, hash: string): Promise<Response> {
   if (!response.ok) {
     throw new Error(`Cannot store ${url}: the server answered ${response.status}.`);
   }

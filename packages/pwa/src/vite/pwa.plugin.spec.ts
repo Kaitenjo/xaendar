@@ -68,7 +68,7 @@ describe('pwa', () => {
     const { worker, read, printed } = await run(project());
     const { files, version, ...config } = worker();
     expect(Object.keys(files).map(url => url.replace(/-[\w-]{8}\./, '-#.'))).toEqual(['assets/index-#.js', 'assets/lazy-#.js', 'icon.svg', 'images/a.png', './', 'manifest.webmanifest']);
-    expect(config).toEqual({ assets: ['assets/'], pages: 'shell', serverPaths: [], excludedPages: [] });
+    expect(config).toEqual({ lazy: {}, assets: ['assets/'], pages: 'shell', serverPaths: [], excludedPages: [] });
     expect(version).toMatch(/^[\w+/]{12}$/);
     expect(read(Object.keys(files)[0])).toContain('/service-worker.js');
     expect(read('index.html')).toContain('<link rel="manifest" href="/manifest.webmanifest">');
@@ -102,7 +102,7 @@ describe('pwa', () => {
     expect(read('index.html')).toContain('href="/app/manifest.webmanifest"');
     expect(read(Object.keys(files).find(url => url.startsWith('index-'))!)).toContain('/app/service-worker.js');
     expect(read('service-worker.js')).toContain('mine');
-    expect(printed[0]).toBe('[pwa] Every visitor downloads big.png in advance (2.1 MB): add it to "exclude" if the application can do without it offline, or to "include" if it needs it.');
+    expect(printed[0]).toBe('[pwa] Every visitor downloads big.png in advance (2.1 MB): add it to "lazy" to store it the first time it is used, to "exclude" to leave it to the network, to "include" if the application needs it to open.');
   });
 
   it('gives the module of the project the constants and the variables of the environment the pages have', async () => {
@@ -209,7 +209,7 @@ describe('pwa', () => {
     const files = { 'public/words.txt': 'of the site', 'public/sitemap.xml': 'x', 'public/data/words.txt': 'a', 'public/app.js.map': '{}', 'public/app.js.gz': 'z', 'public/_redirects': '/', 'public/a.glb': 'a' };
     const root = project(files);
     const told = async (options?: PwaOptions) => (await run(root, options)).printed.slice(1);
-    expect(await told()).toEqual(['[pwa] Not stored, they need the network: a.glb, data/words.txt. Add them to "include" to have them offline, to "exclude" otherwise']);
+    expect(await told()).toEqual(['[pwa] Not stored, they need the network: a.glb, data/words.txt. Add them to "include" or "lazy" to have them offline, to "exclude" otherwise']);
     expect(await told({ include: ['a.glb'], exclude: ['data/**'] })).toEqual([]);
     for (const name of ['b', 'c', 'd', 'e', 'f']) {
       writeFileSync(join(root, `public/${name}.glb`), name);
@@ -227,6 +227,39 @@ describe('pwa', () => {
       `[pwa] "include" has "*.glb", which matches no file to store: ${advice}`
     ]);
     expect(await warned({ include: ['help/**', 'models/**'], pages: 'network' })).toEqual(['[pwa] "include" has "help/**", which matches no file to store: the pages of the server are never stored.']);
+  });
+
+  it('tells the files stored once they are used apart, of any type', async () => {
+    const root = project({ 'public/a.glb': 'a', 'public/b.glb': 'b', 'public/help/index.html': 'help', 'public/images/big.png': 'x'.repeat(2_100_000), 'public/images/old.png': 'old' });
+    const { worker, printed } = await run(root, { lazy: ['images/**', '*.glb', 'help/**', 'assets/lazy-*'], include: ['**/*.glb'], exclude: ['images/old.png'] });
+    const { files, lazy, assets } = worker();
+    const names = (list: object) => Object.keys(list).map(url => url.replace(/-[\w-]{8}\./, '-#.'));
+    expect(names(files)).toEqual(['assets/index-#.js', 'icon.svg', './', 'manifest.webmanifest']);
+    expect(names(lazy)).toEqual(['a.glb', 'assets/lazy-#.js', 'b.glb', 'help/', 'images/a.png', 'images/big.png']);
+    expect(lazy['help/']).toMatch(/^[\w+/]{12}$/);
+    expect(assets).toEqual(['assets/']);
+    // Nobody downloads the large one in advance
+    expect(printed).toEqual([expect.stringMatching(/stores 4 files \(\d+ kB\) for the application to open offline, and 6 files \(2101 kB\) once they are used$/)]);
+  });
+
+  it('looks for the files stored once they are used among the ones of the version before too', async () => {
+    const chunkFileNames = 'parts/[name]-[hash].js';
+    expect((await run(project(), { lazy: ['parts/**'] }, { build: { rolldownOptions: { output: { chunkFileNames } } } })).worker().assets).toEqual(['assets/', 'parts/']);
+  });
+
+  it('stores the offline page in advance and no other page of the server, whatever "lazy" names', async () => {
+    const root = project({ 'public/offline.html': 'offline', 'public/about.html': 'about' });
+    const { worker, printed } = await run(root, { pages: 'network', offline: 'offline.html', lazy: ['**', 'about.html'] });
+    expect(printed[0]).toContain('stores 1 file (1 kB) for');
+    expect(Object.keys(worker().files)).toEqual(['offline.html']);
+    expect(Object.keys(worker().lazy).filter(url => /html|^\.\//.test(url))).toEqual([]);
+    expect(printed[1]).toBe('[pwa] "lazy" has "about.html", which matches no file to store: the pages of the server are never stored.');
+  });
+
+  it('tells the audio and the video which would not play offline', async () => {
+    const { printed } = await run(project({ 'public/v/a.mp4': 'a', 'public/v/b.pdf': 'b' }), { lazy: ['v/**'] });
+    expect(printed[0]).toMatch(/and 2 files \(1 kB\) once they are used$/);
+    expect(printed.slice(1)).toEqual(['[pwa] Stored only if read with fetch(), since <audio> and <video> ask for parts of a file: v/a.mp4. Add them to "include", and not to "lazy", to play them offline']);
   });
 
   it('opens the page of each folder of a build with none at its root', async () => {

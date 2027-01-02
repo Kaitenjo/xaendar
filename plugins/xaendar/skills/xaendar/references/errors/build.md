@@ -851,14 +851,14 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The web app manifest lacks something browsers ask for: a name, a `start_url`, a `display` of an application, icons of 192 and 512 pixels, not only `maskable` or `monochrome` ones. Each line of the message names one. The application works, offline too, but is not installed.
 - **Fix:** Add what the message names: for an icon, the file in the public folder and its entry in `icons`, without `purpose`; a `maskable` icon goes in an entry of its own.
 
-### `[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to "exclude" if the application can do without it offline, or to "include" if it needs it.`
+### `[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to "lazy" to store it the first time it is used, to "exclude" to leave it to the network, to "include" if the application needs it to open.`
 
 - **Cause:** The service worker stores every file of the build a page may need, and this one is over 2 MB.
-- **Fix:** Add its path to `exclude` of `pwa` in `xaendar.json`, or to `include` when the application needs it offline: a file chosen there gives no warning.
+- **Fix:** Add its path to `lazy` of `pwa` in `xaendar.json` to store it the first time a page uses it, or to `exclude` to leave it to the network. What the application needs to open, such as its main script, goes in `include`: a file chosen there gives no warning.
 
 ### `[pwa] "include" has "models", which matches no file to store: write "models/**" for the files of a folder, "**/*.glb" for the ones of a type in any folder.`
 
-- **Cause:** A pattern of `include` in `pwa` finds no file in the build, so nothing more is stored. It is matched against the whole path of a file: `models` is not what the folder holds, and `*.glb` looks only in the root. Nor does it ever take the pages of a server, a name without an extension in the root or one starting with a dot.
+- **Cause:** A pattern of `include` or `lazy` in `pwa` finds no file in the build, so nothing more is stored. It is matched against the whole path of a file: `models` is not what the folder holds, and `*.glb` looks only in the root. Nor do they ever take the pages of a server, a name without an extension in the root or one starting with a dot.
 - **Fix:** Write `models/**` for the files of a folder, `**/*.glb` for a type of file in any folder, or remove the pattern.
 
 ### `Cannot find offline.html, the "offline" page of the plugin pwa, in <path>: write it in the public folder.`

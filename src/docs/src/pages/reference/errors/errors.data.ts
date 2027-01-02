@@ -2235,7 +2235,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
-    message: '[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to "exclude" if the application can do without it offline, or to "include" if it needs it.',
+    message: '[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to "lazy" to store it the first time it is used, to "exclude" to leave it to the network, to "include" if the application needs it to open.',
     page: 'tools/pwa'
   },
   {

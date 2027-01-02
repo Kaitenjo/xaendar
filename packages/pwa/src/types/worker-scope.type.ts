@@ -22,7 +22,7 @@ export type WorkerClient = {
 /**
  * A request of a page.
  */
-export type WorkerFetchEvent = {
+export type WorkerFetchEvent = WorkerEvent & {
   readonly request: Request;
   /**
    * The `id` of the {@link WorkerClient} asking.

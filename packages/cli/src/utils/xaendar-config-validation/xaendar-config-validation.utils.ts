@@ -137,7 +137,7 @@ const PWA: ConfigRule = {
   kind: 'object',
   closed: true,
   boolean: true,
-  fields: { pages: PWA_PAGES, offline: OPTIONAL_TEXT, serverPaths: STRINGS, exclude: STRINGS, include: STRINGS, worker: OPTIONAL_TEXT, file: OPTIONAL_TEXT, remove: BOOLEAN }
+  fields: { pages: PWA_PAGES, offline: OPTIONAL_TEXT, serverPaths: STRINGS, exclude: STRINGS, include: STRINGS, lazy: STRINGS, worker: OPTIONAL_TEXT, file: OPTIONAL_TEXT, remove: BOOLEAN }
 };
 
 /**
