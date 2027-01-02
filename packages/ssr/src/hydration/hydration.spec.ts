@@ -2887,6 +2887,210 @@ describe('templates passed as content', () => {
   });
 });
 
+describe('components a directive creates in its element', () => {
+  type CreatedOptions = Parameters<typeof core.createComponent>[1];
+  type Created = { name: string, options?: CreatedOptions };
+  /**
+   * What the directives of the current test create, and the references they got in the browser.
+   */
+  let creations: () => Created[] = () => [];
+  const refs = new Array<ReturnType<typeof core.createComponent>>();
+
+  /**
+   * Finds the class of a component on the side running, holding its selector as `@WebComponent` stores it.
+   */
+  function classOf(name: string): Constructor<Component> {
+    const selector = tag(onServer ? 'server' : 'client', name);
+    const Class = customElements.get(selector)!;
+    const key = Symbol.for('Symbol.metadata');
+    Object.defineProperty(Class, key, { value: Object.assign(Object.create((Class as any)[key] ?? null), { selector }), configurable: true });
+    return Class as Constructor<Component>;
+  }
+
+  /**
+   * Creates the components of the test in its element as it starts, of the classes of the side it runs on.
+   */
+  class CreatorDirective extends CustomDirective {
+    public onInit(): void {
+      for (const { name, options } of creations()) {
+        const ref = core.createComponent(classOf(name), { ...options, owner: this });
+        onServer || refs.push(ref);
+      }
+    }
+  }
+  _defineDirective('creator', CreatorDirective);
+
+  /**
+   * The inputs of a badge, by the getter of its label.
+   */
+  const labelled = (label: () => string) => ({ properties: [{ label }] }) as unknown as CreatedOptions;
+
+  /**
+   * Renders a page applying the directive to a section on the server, and puts it in the document.
+   */
+  async function loadPage(template = '<section @@creator></section><p>after</p>') {
+    class Page extends CustomElement { }
+    const page = await register('page', Page, () => template);
+    const html = await renderToString(page.Server);
+    onServer = false;
+    const root = load(html).shadowRoot!;
+    return { html, page, root, section: root.querySelector('section')! };
+  }
+
+  beforeEach(() => {
+    refs.length = 0;
+  });
+
+  it('are in the HTML with their content, adopted in place by the same call in the browser, their inputs bound, their content appended', async () => {
+    const badge = await registerBadge();
+    const label = signal('one');
+    const slotted = document.createElement('i');
+    creations = () => [{ name: 'badge', options: { ...labelled(() => label()), ...onServer ? {} : { content: [slotted] } } as CreatedOptions }];
+    const { html, page, section } = await loadPage();
+
+    expect(html).toMatch(/<section><server-badge-\d+ data-xd-created=""><template shadowrootmode="open">.*<span><!---->one<\/span>/);
+    const element = section.firstElementChild!;
+    const span = element.shadowRoot!.querySelector('span')!;
+    const report = observeHydration(section.getRootNode() as ShadowRoot);
+    badge.define();
+    page.define();
+    await flush();
+
+    // The content alone, which the server does not have
+    expect(report().mismatches).toEqual([{ kind: 'created', node: slotted, parent: element }]);
+    expect(console.warn).not.toHaveBeenCalled();
+    expect(refs[0].element).toBe(element);
+    expect([...section.children]).toEqual([element]);
+    expect(element.hasAttribute('data-xd-created')).toBe(false);
+    expect(element.shadowRoot!.querySelector('span')).toBe(span);
+    expect(element.firstChild).toBe(slotted);
+
+    label.set('two');
+    await flush();
+    expect(span.textContent).toBe('two');
+
+    refs[0].destroy();
+    expect(section.childNodes).toHaveLength(0);
+  });
+
+  it('are adopted in their order when several are in one element, a different class replacing its own alone, with one warning', async () => {
+    const badge = await registerBadge();
+    class Other extends CustomElement { }
+    const other = await register('other', Other, () => '<b>other</b>');
+    creations = () => [{ name: onServer ? 'badge' : 'other' }, { name: 'badge', options: labelled(() => 'second') }, { name: 'badge', options: labelled(() => 'third') }];
+    const { page, section } = await loadPage();
+    const [, second, third] = section.children;
+    badge.define();
+    other.define();
+    page.define();
+    await flush();
+
+    expect([...section.children].map(({ localName }) => localName)).toEqual(['other', 'badge', 'badge'].map(name => tag('client', name)));
+    expect(refs[1].element).toBe(second);
+    expect(refs[2].element).toBe(third);
+    expect(section.children[0].shadowRoot!.textContent).toBe('other');
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`in <${tag('client', 'page')}> <${tag('client', 'badge')}> where the browser renders <${tag('client', 'other')}>`));
+  });
+
+  it('follow the trigger of the @hydrate around them, whatever they declare, replaced without a warning when their class changed meanwhile', async () => {
+    class Frozen extends CustomElement { }
+    Object.defineProperty(Frozen, Symbol.for('Symbol.metadata'), { value: { hydrate: 'never' } });
+    const frozen = await register('frozen', Frozen, () => '<b>frozen</b>');
+    const badge = await registerBadge();
+    creations = () => [{ name: 'frozen' }, { name: onServer ? 'frozen' : 'badge' }];
+    const { page, section } = await loadPage('@hydrate (interaction) {<section @@creator></section>}');
+    const served = section.firstElementChild!;
+    frozen.define();
+    badge.define();
+    page.define();
+    await flush();
+
+    expect(refs).toEqual([]);
+    expect(served.hasAttribute('data-xd-hydrate')).toBe(true);
+
+    section.click();
+    await flush();
+
+    expect(refs[0].element).toBe(served);
+    expect(served.getAttributeNames()).toEqual([]);
+    expect([...section.children]).toEqual(refs.map(({ element }) => element));
+    expect(section.lastElementChild!.localName).toBe(tag('client', 'badge'));
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('stay as the server wrote them until the browser creates them, whatever other code appended meanwhile', async () => {
+    const badge = await registerBadge();
+    creations = () => [{ name: 'badge', options: labelled(() => 'late') }];
+    const { page, section } = await loadPage();
+    const served = section.firstElementChild!;
+    const create = creations;
+    creations = () => [];
+    badge.define();
+    page.define();
+    await flush();
+    Badge.seen.length = 0;
+    section.append(document.createElement('hr'));
+
+    expect(served.shadowRoot!.querySelector('span')!.textContent).toBe('late');
+
+    const [{ name, options }] = create();
+    const { element } = core.createComponent(classOf(name), { ...options, target: section });
+
+    expect(element).toBe(served);
+    expect(Badge.seen).toEqual(['late']);
+    expect(section.children).toHaveLength(2);
+  });
+
+  it('are written empty when they render only in the browser, which renders them with their inputs, none of their code running on the server', async () => {
+    const constructed = new Array<boolean>();
+    class Local extends Badge {
+      constructor() {
+        super();
+        constructed.push(onServer);
+      }
+    }
+    Object.defineProperty(Local, Symbol.for('Symbol.metadata'), { value: Object.assign(Object.create((Badge as any)[Symbol.for('Symbol.metadata')]), { render: false }) });
+    const local = await register('local', Local, () => '<b>{ label() }</b>', ['label']);
+    creations = () => [{ name: 'local', options: labelled(() => 'browser') }];
+    const { html, page, section } = await loadPage();
+
+    expect(html).toMatch(/<section><server-local-(\d+) data-xd-created="" data-xd-client=""><\/server-local-\1><\/section>/);
+    const served = section.firstElementChild!;
+    local.define();
+    page.define();
+    await flush();
+
+    expect(constructed).toEqual([false]);
+    expect(refs[0].element).toBe(served);
+    expect(served.shadowRoot!.textContent).toBe('browser');
+    expect(served.getAttributeNames()).toEqual([]);
+  });
+
+  it('are left to the browser beside the children of the template, with a warning on the server', async () => {
+    await registerBadge();
+    creations = () => [{ name: 'badge' }];
+    const { html } = await loadPage('<section @@creator><p>own</p></section>');
+
+    expect(html).toContain('<section><p>own</p></section>');
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`a directive of <section> creates <${tag('server', 'badge')}> in it, and the template gives it children too`));
+  });
+
+  it('render the @catch of the @try around them when they throw, the ones created before them left', async () => {
+    await registerBadge();
+    class Broken extends CustomElement {
+      public onInit(): void {
+        throw new Error('broken');
+      }
+    }
+    await register('broken', Broken, () => '<b>never</b>');
+    creations = () => [{ name: 'badge' }, { name: 'broken' }];
+    const { html } = await loadPage('@try {<section @@creator></section>} @catch {<p>caught</p>}');
+
+    expect(html).toContain('<p>caught</p>');
+    expect(html).not.toContain('<section>');
+  });
+});
+
 describe('template parameters with a default value', () => {
   it('gives a parameter its default value for an argument undefined, as JavaScript does, on the server and in the browser, which adopts it', async () => {
     /**

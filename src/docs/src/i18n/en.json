@@ -1557,6 +1557,15 @@
           "p1": "With <code>keepAlive</code> the component left when the class changes is set aside with its state instead of being destroyed, one for each class, and shown again when its class comes back: its signals, its fields and its scroll are as they were. It runs <code>onDisconnect</code> and <code>onConnect</code>. It suits tabs and the steps of a wizard.",
           "p2": "The components set aside are destroyed when the object of <code>options</code> changes, when <code>keepAlive</code> becomes <code>false</code> and with the directive: <code>onDestroy</code> runs then."
         },
+        "onTheServer": {
+          "title": "On the server",
+          "p1": "In a page <a href=\"/en/tools/ssr/overview\">rendered on the server</a> the component is in the HTML with its content, its inputs set and its directives applied: a page made of blocks chosen by data, as the ones of a CMS, is whole before the scripts. When the outlet of the browser creates a component of the same class it adopts that one, its nodes kept; a component of another class takes its place, with a warning in the console.",
+          "p2": "A class loaded with <code>import()</code> is the value of a <code>resource</code>: the server waits for it, and in the browser the HTML of the server stays until the class arrives. It stays for good, reacting to nothing, if the class never does.",
+          "p3": "The constructor and <code>onInit</code> of the component run on the server too, so one reading <code>document</code> there fails the page: move that code into an effect, or declare <code>ssr: { render: false }</code> in its <code>@WebComponent</code>, and the browser alone renders it.",
+          "p4": "The browser alone creates:",
+          "li1": "a component with a <code>target</code> or a <code>scope</code>, and the nodes of <code>content</code>;",
+          "li2": "the component of an outlet applied to a component, or to an element the template gives children to, for which the server warns in development."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -5566,7 +5575,7 @@
             "p2": "What reacts or listens runs in the browser only:",
             "browser1": "the effects of <code>this.effect()</code>, <code>afterRender</code> and <code>onDestroy</code>;",
             "browser2": "the listeners of the templates, of <code>@HostListener</code> and of the directives;",
-            "browser3": "the queries, which keep their initial value (the ones of the content templates give the templates on the server too), the element refs, <code>undefined</code> on the server, and the render of a component created with <code>createComponent</code>, which is only constructed, its inputs set once to the values given then.",
+            "browser3": "the queries, which keep their initial value (the ones of the content templates give the templates on the server too), the element refs, <code>undefined</code> on the server, and the render of a component created with <code>createComponent</code>, which is only constructed, its inputs set once to the values given then, unless a directive creates it in <code>onInit</code> into its own element, as <a href=\"/en/directives/component-outlet\"><code>@@componentOutlet</code></a> does: then it is in the HTML.",
             "p3": "<code>attachInternals()</code> works on the server too, but nothing written in its <code>ElementInternals</code> is in the HTML: the role, the ARIA properties and the custom states (<code>:state()</code>) come when the component hydrates, so never with <code>hydrate: 'never'</code> or in a <code>@hydrate (never)</code>. A role needed before the scripts is an attribute, <code>@HostAttribute('role')</code>.",
             "directives": {
               "title": "Directives on the server",

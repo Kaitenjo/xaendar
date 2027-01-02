@@ -346,6 +346,12 @@ export const _HYDRATE_ATTRIBUTE = 'data-xd-hydrate';
  */
 export const _CLIENT_ATTRIBUTE = 'data-xd-client';
 /**
+ * The attribute of the element of a component a directive created with `createComponent` while the server rendered the
+ * element it is applied to: no template renders it, so the `createComponent` of the browser looks for it in its target and
+ * adopts the element in place of creating one (see `claimCreated`).
+ */
+export const _CREATED_ATTRIBUTE = 'data-xd-created';
+/**
  * The attribute of an element rendered on the server listening to `submit` in its template: the event contract prevents
  * the submission of a form it holds, which would leave the page before the hydration. The other forms are not known to
  * need the runtime, so the browser submits them.

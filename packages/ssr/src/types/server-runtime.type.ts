@@ -1,6 +1,7 @@
 import type { _ComponentRuntime, _ServerResource } from '@xaendar/core';
 import type { ServerParentNode } from '../dom/types/server-parent-node.type';
 import type { PageContext } from './page-context.type';
+import type { ServerCreation } from './server-creation.type';
 import type { ServerStream } from './server-stream.type';
 import type { ServerStyles } from './server-styles.type';
 
@@ -38,8 +39,9 @@ export type ServerRuntime = _ComponentRuntime & {
    */
   readonly context: PageContext;
   /**
-   * Constructs a component without rendering it, its inputs set once: the server writes HTML once and has no document
-   * to append it to.
+   * Renders a component a directive creates into its element as it starts (see {@link ServerRuntime.creation}), and
+   * constructs any other without rendering it, its inputs set once: the server writes HTML once and has no document to
+   * append it to.
    */
   readonly createComponent: NonNullable<_ComponentRuntime['createComponent']>;
   /**
@@ -113,6 +115,10 @@ export type ServerRuntime = _ComponentRuntime & {
    * destroys no component.
    */
   readonly started: object[];
+  /**
+   * What renders the components created by the directive starting, `undefined` while none does.
+   */
+  creation?: ServerCreation | undefined;
   /**
    * Whether the page is over: written, failed or aborted. Its parts still waiting then render nothing once what they
    * wait for settles: no page would write them, and what their components and providers create after

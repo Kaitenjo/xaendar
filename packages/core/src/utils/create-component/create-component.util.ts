@@ -2,7 +2,7 @@ import { keys } from '@xaendar/common';
 import { looksUpThrough, lookUpFrom, membersOf } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import type { Constructor, Function, NoArgsFunction } from '@xaendar/types';
-import { BEFORE_MOUNT, CREATION, HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, IS_SUSPENDED } from '../../costants';
+import { _CREATED_ATTRIBUTE, BEFORE_MOUNT, CREATION, HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, IS_SUSPENDED } from '../../costants';
 import { CreatedComponent } from '../../models/created-component/created-component';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
@@ -13,16 +13,20 @@ import { BindingGroup } from '../../types/create-component/binding-group.type';
 import type { Bindings } from '../../types/create-component/bindings.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
 import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
-import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
 import type { ExposableBindings } from '../../types/create-component/exposable-bindings.type';
 import type { ExposedEventListener } from '../../types/create-component/exposed-event-listener.type';
 import type { TemplateHandler } from '../../types/template-handler.type';
-import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT } from '../context/context.util';
+import { ClaimNodes } from '../claim-nodes/claim-nodes.util';
+import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT, getNodeStrategy, setNodeStrategy } from '../context/context.util';
+import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
 import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
+import { setAdopted } from '../hydrating-components/hydrating-components.util';
+import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { _toPropertyName } from '../input-names/input-names.util';
+import { _removeNode } from '../node-removal/node-removal.util';
 import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateExposedInput, _updateInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
 import { enterTryScope, suspendTryScope } from '../try-scope/try-scope.util';
@@ -42,6 +46,9 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
  * so does the framework destroying the component with the nodes around it (see `CreatedComponent`). Without owner nothing else holds
  * it: the component lives until then.
  * Neither the creation nor the destruction is tracked by an effect it is called in.
+ *
+ * A component the server rendered in the target, created there by a directive, is adopted instead (see
+ * {@link claimCreated}): its inputs are bound to the element in place, whose hydration starts as it is mounted.
  *
  * @param owner - Returns the current context of the component or of the directive creating the component, `null` for a component
  *   created outside of them, bound to no lifecycle.
@@ -116,6 +123,7 @@ export function _createComponent<
 
   const { attributes, events, conditionalBindings, directives } = bindings;
   let element!: Component;
+  const served = HYDRATION && claimCreated(options.target, context, ownerContext);
   try {
     untracked(() => {
       // Held before it is mounted: the code its first render runs may destroy it
@@ -137,6 +145,15 @@ export function _createComponent<
       }
     });
   } finally {
+    if (HYDRATION && served) {
+      // What its bindings render from now on is created, and its nodes are removed with it
+      setNodeStrategy(context, CREATE_NODES);
+      setAdopted(null);
+      if (served !== element) {
+        _removeNode(options.target, served);
+      }
+    }
+
     enterTryScope(tryScope);
   }
 
@@ -149,6 +166,51 @@ export function _createComponent<
   }
 
   return createReference(element, created);
+}
+
+/**
+ * Prepares the adoption of the component the server rendered in the target of `createComponent`, created there by a
+ * directive (see `_CREATED_ATTRIBUTE`): the element is the next node of the context, which renders another one before it,
+ * with the warning of any mismatch, when the server rendered another component. Several components created in one
+ * target are adopted in their order.
+ *
+ * The first and the last element of the target tell whether any is left, so that creating a component in a target
+ * holding many costs the same: the ones adopted come first, and what other code appended meanwhile comes last.
+ *
+ * @param target - The target.
+ * @param context - The context rendering the component.
+ * @param owner - The context of the owner, if any: while it hydrates, the component is adopted as the ones of its template
+ *   are, so that in the content of a `@hydrate` it does not wait for a trigger of its own, and what changed meanwhile is
+ *   rendered again without a warning.
+ * @returns The element the server rendered, `null` when none is left to adopt.
+ */
+function claimCreated(target: Element, context: _Context, owner: _Context | null): Element | null {
+  const { firstElementChild, lastElementChild, localName } = membersOf(target);
+  if (!isCreatedByServer(firstElementChild) && !isCreatedByServer(lastElementChild)) {
+    return null;
+  }
+
+  let served = firstElementChild!;
+  while (!isCreatedByServer(served)) {
+    served = membersOf(served).nextElementSibling!;
+  }
+
+  membersOf(served).removeAttribute(_CREATED_ATTRIBUTE);
+  const running = owner && getNodeStrategy(owner);
+  const strategy = running instanceof ClaimNodes ? running : new ClaimNodes(localName);
+  strategy.startAt(target, served);
+  setNodeStrategy(context, strategy);
+  return served;
+}
+
+/**
+ * Tells whether an element is a component a directive created on the server, not adopted yet.
+ *
+ * @param element - The element, if any.
+ * @returns `true` when it is.
+ */
+function isCreatedByServer(element: Element | null): boolean {
+  return !!element && membersOf(element).hasAttribute(_CREATED_ATTRIBUTE);
 }
 
 /**
@@ -167,16 +229,16 @@ function createReference<Component extends CustomElement>(element: Component, cr
 }
 
 /**
- * Sets once the inputs `createComponent` gives a component, as the server does, which renders nothing reactive: the
+ * Sets once the inputs `createComponent` gives a component, or a directive applied to it, as the server does, which renders nothing reactive: the
  * groups without condition, and the ones whose condition holds. The names are checked as in the browser (an input bound
  * twice, by the name of its property while it declares an alias, a required one left out, a name that is no input).
  *
- * @param element - The element of the component.
- * @param component - The class of the component.
+ * @param element - The element of the component, or the directive.
+ * @param component - The class of the component, or of the directive.
  * @param properties - The groups of inputs, as `createComponent` takes them.
  * @throws As `createComponent`, for the inputs.
  */
-export function _setCreatedInputs<Component extends CustomElement>(element: Component, component: Constructor<Component>, properties: CreateComponentOptions<Component, readonly CustomDirective[]>['properties']): void {
+export function _setCreatedInputs<Component extends CustomDirective | CustomElement>(element: Component, component: Constructor<Component>, properties: CreateComponentOptionsWithOptionalTarget<Component>['properties']): void {
   const { attributes, conditionalBindings } = collectBindings(component, properties, undefined);
   setInputsOnce(element, attributes);
   for (let i = 0; i < conditionalBindings.length; i++) {
@@ -190,14 +252,14 @@ export function _setCreatedInputs<Component extends CustomElement>(element: Comp
 /**
  * Sets inputs to the values their getters give now (see {@link _setCreatedInputs}).
  *
- * @param element - The element of the component.
+ * @param element - The element of the component, or the directive.
  * @param attributes - The inputs, with the getters of their values.
  */
-function setInputsOnce(element: CustomElement, attributes: readonly Bindings['attributes'][number][]): void {
+function setInputsOnce(element: CustomDirective | CustomElement, attributes: readonly Bindings['attributes'][number][]): void {
   for (let i = 0; i < attributes.length; i++) {
     const { name, value, setter } = attributes[i];
     const read = (value as NoArgsFunction<unknown>)();
-    setter === _setReactiveExposedInput ? _updateExposedInput(element, name, read) : _updateInput(element, name, read);
+    setter === _setReactiveExposedInput ? _updateExposedInput(element as Element, name, read) : _updateInput(element, name, read);
   }
 }
 

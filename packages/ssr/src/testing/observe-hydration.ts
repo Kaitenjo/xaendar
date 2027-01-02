@@ -1,4 +1,4 @@
-import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SCOPE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS } from '@xaendar/core';
+import { _CLIENT_ATTRIBUTE, _CREATED_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SCOPE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS } from '@xaendar/core';
 import { membersOf } from '@xaendar/internals/dom';
 import type { HydrationMismatch } from '../types/hydration-mismatch.type';
 import type { HydrationReport } from '../types/hydration-report.type';
@@ -14,7 +14,7 @@ const WARNING_PREFIX = 'Xaendar: the server rendered';
 /**
  * The attributes the server writes for the browser, which removes them as it hydrates.
  */
-const SERVER_ATTRIBUTES: ReadonlySet<string> = new Set([_SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _CLIENT_ATTRIBUTE, _SCOPE_ATTRIBUTE]);
+const SERVER_ATTRIBUTES: ReadonlySet<string> = new Set([_SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _CLIENT_ATTRIBUTE, _CREATED_ATTRIBUTE, _SCOPE_ATTRIBUTE]);
 
 /**
  * The markers of the blocks replacing by design the `@placeholder` the server rendered with what only the browser

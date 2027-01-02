@@ -80,6 +80,23 @@ describe('ComponentOutlet', () => {
     expect(createComponent).toHaveBeenCalledWith(FirstComponent, { owner: directive });
   });
 
+  it('creates the component at once on the server, where the effects do not run, without an effect, and nothing without a class', () => {
+    const options = { properties: [{ label: () => 'a' }] };
+    const { directive, createComponent } = apply({ component: FirstComponent, options });
+    const empty = new ComponentOutlet();
+    setInput(empty, 'component', null);
+    const effects = [vi.spyOn(directive, 'effect'), vi.spyOn(empty, 'effect')];
+    // As in a spec rendering a component as the server does, where the window of the test is there
+    const browser = core._setComponentRuntime({ ...core._getComponentRuntime(), createComponent: vi.fn<never>() });
+
+    directive.onInit();
+    empty.onInit();
+    core._setComponentRuntime(browser);
+
+    expect(createComponent).toHaveBeenCalledExactlyOnceWith(FirstComponent, { ...options, owner: directive });
+    effects.forEach(effect => expect(effect).not.toHaveBeenCalled());
+  });
+
   it('creates the component with the options given and itself as owner, leaving the options as they are', () => {
     const target = document.createElement('section');
     const options = { target, content: [document.createTextNode('projected')] };

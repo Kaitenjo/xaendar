@@ -1,4 +1,4 @@
-import { ComponentRef, createComponent, CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomElement, Directive, Property, type InputSignal } from '@xaendar/core';
+import { _getComponentRuntime, ComponentRef, createComponent, CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomElement, Directive, Property, type InputSignal } from '@xaendar/core';
 import { membersOf } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
@@ -11,6 +11,9 @@ import { rememberScroll } from '../../utils/remember-scroll/remember-scroll.util
  *
  * With `keepAlive`, the component left when the class changes is kept out of the document with its state instead, one for
  * each class, and shown again when its class comes back: it runs `onDisconnect` and `onConnect`, and `onDestroy` only once it is kept no longer.
+ *
+ * The server writes the component with its content into the element, which the browser adopts as it creates the component
+ * of the same class: until the class is there, as one loaded lazily, the HTML of the server stays.
  *
  * @template T - The component to create.
  */
@@ -59,8 +62,16 @@ export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
    * Registers the effect creating the component with the options given, destroying the previous one first, and creating
    * none without a class, or keeping it with `keepAlive`. Only the inputs are tracked: the destruction and the creation run untracked, so
    * that the signals the components read meanwhile (in `onDestroy`, in their constructor) never recreate the component.
+   * On the server, where the effects do not run, the component is created once, into the page.
    */
   public onInit(): void {
+    // Only a server gives the components a runtime creating them: a `window` is there in a spec rendering as it does
+    if (_getComponentRuntime().createComponent) {
+      const component = this.component();
+      component && createOwned(this, component, this.options());
+      return;
+    }
+
     this.effect(() => {
       const component = this.component();
       const options = this.options();
@@ -87,7 +98,7 @@ export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
         this._shown = component;
         this._options = options;
         if (component) {
-          this._componentRef = this._show(component) ?? createComponent(component, Object.assign({}, options, { owner: this }));
+          this._componentRef = this._show(component) ?? createOwned(this, component, options);
         }
       });
     });
@@ -136,4 +147,16 @@ export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
 
     return kept?.ref;
   }
+}
+
+/**
+ * Creates a component owned by a directive.
+ *
+ * @param owner - The directive.
+ * @param component - The class of the component.
+ * @param options - The options it is created with, if any.
+ * @returns The reference to the component.
+ */
+function createOwned<T extends CustomElement>(owner: CustomDirective, component: Constructor<T>, options: CreateComponentOptionsWithOptionalTarget<T> | undefined): ComponentRef<T> {
+  return createComponent(component, Object.assign({}, options, { owner }));
 }

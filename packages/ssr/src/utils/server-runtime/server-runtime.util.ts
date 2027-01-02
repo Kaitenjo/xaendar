@@ -1,4 +1,4 @@
-import { _getComponentRuntime, _serveResource, _setComponentRuntime, _setCreatedInputs, _streamedKeyOf, type _ComponentRuntime, type _ServerResource } from '@xaendar/core';
+import { _getComponentRuntime, _serveResource, _setComponentRuntime, _setCreatedInputs, _streamedKeyOf, type _ComponentRuntime, type _ServerResource, type CreateComponentOptionsWithOptionalTarget } from '@xaendar/core';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { ServerDocument } from '../../dom/server-document/server-document';
 import { constructInRegistry } from '../../dom/server-html-element/server-html-element';
@@ -19,15 +19,31 @@ function noop(): void {
 }
 
 /**
- * Creates a component on the server: constructed in the registry of its scope, if any, its inputs set once to the values
- * their getters give, checked as in the browser; never rendered nor appended, the server writing no node.
+ * Creates a component on the server: rendered into the HTML when a directive creates it into its element as it starts
+ * (see `ServerRuntime.creation`), else constructed in the registry of its scope, if any, its inputs set once to the
+ * values their getters give, checked as in the browser; then never rendered nor appended, the server writing no node.
  *
  * @param _owner - What would own the component in the browser.
  * @param component - The class of the component.
- * @param options - The options of `createComponent`: its scope and its inputs are read.
- * @returns The component, whose destruction does nothing.
+ * @param options - The options of `createComponent`: its target, its scope and its inputs are read.
+ * @returns The component, whose destruction does nothing, but for one rendered, which leaves the HTML.
  */
 const createComponent: NonNullable<_ComponentRuntime['createComponent']> = (_owner, component, options) => {
+  const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
+  const { creation } = runtime;
+  if (creation && (options.target as unknown) === creation.element) {
+    // What the component creates as it renders is not of the directive
+    runtime.creation = undefined;
+    try {
+      const created = creation.create(component, options as CreateComponentOptionsWithOptionalTarget<InstanceType<typeof component>>);
+      if (created) {
+        return created;
+      }
+    } finally {
+      runtime.creation = creation;
+    }
+  }
+
   const element = options.scope ? constructInRegistry(component, options.scope.registry) : new component();
   _setCreatedInputs(element, component, options.properties);
   return { element, destroy: noop };

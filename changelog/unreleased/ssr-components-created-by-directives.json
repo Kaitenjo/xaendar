@@ -1,0 +1,10 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core",
+    "directives",
+    "ssr"
+  ],
+  "en": "On a page rendered on the server, the components `@@componentOutlet` creates are in the HTML with their content, and the browser adopts them without creating them again: their elements were empty until the hydration. So is a component your own directive creates in `onInit`, out of an effect, with `createComponent` into the native element it is applied to. Their constructor and their `onInit` now run on the server: a component reading `document` or `window` there fails the page. Move that code into an effect, or declare `ssr: { render: false }` in its `@WebComponent`, and the browser alone renders it. A component with another `target` or a `scope`, and the `content` of the options, still come in the browser alone.",
+  "it": "In una pagina renderizzata sul server i componenti creati da `@@componentOutlet` sono nell'HTML con il loro contenuto, e il browser li adotta senza crearli di nuovo: i loro elementi restavano vuoti fino all'idratazione. Lo stesso vale per un componente che una tua direttiva crea in `onInit`, fuori da un effect, con `createComponent` nell'elemento nativo a cui è applicata. Il loro costruttore e il loro `onInit` ora vengono eseguiti sul server: un componente che lì legge `document` o `window` fa fallire la pagina. Sposta quel codice in un effect, oppure dichiara `ssr: { render: false }` nel suo `@WebComponent`, e lo renderizza solo il browser. Un componente con un altro `target` o uno `scope`, e il `content` delle opzioni, arrivano ancora solo nel browser."
+}

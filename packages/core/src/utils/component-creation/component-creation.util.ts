@@ -4,8 +4,8 @@ import type { CustomDirective } from '../../models/custom-directive/custom-direc
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { _Context } from '../../types/context.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
-import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
 import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
+import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
 import { getActiveRuntime } from '../active-runtime/active-runtime.util';
 import { _createComponent } from '../create-component/create-component.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
@@ -38,7 +38,10 @@ import { DEV_MODE } from '../dev-mode/dev-mode.util';
  * `onInit` before the first render; one created before the first connection is not created again when the component is
  * inserted again after the framework destroyed it: create it in `onInit`, which runs at each render.
  *
- * On the server it constructs the component without rendering it. Neither the creation nor the destruction is tracked by an
+ * On the server it constructs the component without rendering it, unless a directive creates it in its `onInit`, into the
+ * element it is applied to, a native one the template leaves empty: the component is then in the HTML, and in the browser
+ * the same call adopts it in place of creating it. Its `content`, nodes the server does not have, is appended in the
+ * browser. Neither the creation nor the destruction is tracked by an
  * effect it is called in.
  *
  * @example

@@ -371,14 +371,15 @@ export class ClaimNodes implements NodeStrategy {
   }
 
   /**
-   * Sets the node to adopt next among the children of a node: the first node of the content of a `@hydrate` adopted once
-   * a trigger fires.
+   * Sets the node to adopt next among the children of a node, which is in line with the template whatever came before
+   * it: the first node of the content of a `@hydrate` adopted once a trigger fires, or a component a directive created.
    *
    * @param parentNode - The node.
    * @param node - The node to adopt next, `null` when the content has no node and closes its parent.
    */
   public startAt(parentNode: Node, node: Node | null): void {
     this._positions.set(parentNode, node);
+    this._shifted.delete(parentNode);
   }
 
   /**

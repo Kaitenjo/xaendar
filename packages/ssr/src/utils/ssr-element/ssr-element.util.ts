@@ -1,4 +1,4 @@
-import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DEV_MODE, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _resolveHostDirectives, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, _SUBMIT_ATTRIBUTE, CustomDirective, CustomElement, type _Context, type ElementScope, type WebComponentOptions } from '@xaendar/core';
+import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _CREATED_ATTRIBUTE, _createStylingState, _DEV_MODE, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _resolveHostDirectives, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _setCreatedInputs, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, _SUBMIT_ATTRIBUTE, CustomDirective, CustomElement, type _Context, type ComponentRef, type CreateComponentOptionsWithOptionalTarget, type ElementScope, type WebComponentOptions } from '@xaendar/core';
 import { escapeAttribute, isVoidElement } from '@xaendar/internals';
 import type { Constructor, Dictionary, Function } from '@xaendar/types';
 import { ServerElement } from '../../dom/server-element/server-element';
@@ -8,13 +8,14 @@ import type { ServerShadowRoot } from '../../dom/types/server-shadow-root.type';
 import type { ClientComponentOptions } from '../../types/client-component-options.type';
 import type { ServerAttribute } from '../../types/server-attribute.type';
 import type { ServerBindings } from '../../types/server-bindings.type';
+import type { ServerCreation } from '../../types/server-creation.type';
 import type { ServerDirective } from '../../types/server-directive.type';
 import type { ServerElementConfig } from '../../types/server-element-config.type';
 import type { ServerOutput } from '../../types/server-output.type';
 import type { ServerRenderDefinition } from '../../types/server-render-definition.type';
 import type { ServerRuntime } from '../../types/server-runtime.type';
 import type { ServerStyles } from '../../types/server-styles.type';
-import { renderLater } from '../abandon-output/abandon-output.util';
+import { abandonOutput, renderLater } from '../abandon-output/abandon-output.util';
 import { writeNonceAttribute } from '../escape/escape.util';
 import { startInjector } from '../injector-start/injector-start.util';
 import { _getServerRender } from '../server-render-registry/server-render-registry.util';
@@ -39,7 +40,8 @@ export const SERVER_CONTENT = Symbol.for('xaendar.serverContent');
  * are written. Its effects do not run, its events are not listened to and `onDestroy` never runs: the browser applies
  * it again. The content a directive assigns to `innerHTML` is written right after the start tag, as it is, after the
  * line feed of an element whose first one the parser drops (`leadingNewline`): the children of the template follow it,
- * so an element whose content a directive assigns has none.
+ * so an element whose content a directive assigns has none. So are the components a directive creates into the element
+ * in its `onInit` (see {@link renderCreated}), unless a directive assigns `innerHTML`, which replaces them.
  *
  * The element gets the node it is written into as its `parentNode` (see `ServerRuntime.parent`), as a component does,
  * so that the code of its directives finds its ancestors as in the browser, where the element is in the tree before its
@@ -67,13 +69,14 @@ export function _ssrStartTag(out: ServerOutput, context: _Context, config: Serve
  * @param inputs - Collects the inputs bound to an island, written into `data-xd-inputs`; `undefined` for any other
  *   element.
  * @param withDirectives - Whether its custom directives are applied.
- * @param element - The element, an element of the server DOM by default, the one of its class for a foreign element
- *   rendering its content (see {@link _ssrForeignElement}).
+ * @param foreign - The element of its class, for a foreign element rendering its content (see
+ *   {@link _ssrForeignElement}), beside which no directive creates a component; an element of the server DOM by default.
  * @throws When no custom directive is registered for the selector of a directive, or when a value of an input of an
  *   island cannot be written into the HTML.
  */
-function writeElement(out: ServerOutput, context: _Context, config: ServerElementConfig, scope: ElementScope | undefined, inputs: Dictionary<string, unknown> | undefined, withDirectives: boolean, element = createServerElement(config.tagName, config.is)): void {
+function writeElement(out: ServerOutput, context: _Context, config: ServerElementConfig, scope: ElementScope | undefined, inputs: Dictionary<string, unknown> | undefined, withDirectives: boolean, foreign?: ServerElement): void {
   const { tagName } = config;
+  const element = foreign ?? createServerElement(tagName, config.is);
   element.parentNode = (_getComponentRuntime() as Partial<ServerRuntime>).parent ?? null;
   // The browser creates it in the registry of its scope only when the element names it, as for a component rendered here
   if (scope) {
@@ -88,8 +91,14 @@ function writeElement(out: ServerOutput, context: _Context, config: ServerElemen
     element.setAttribute(_SERVER_INPUTS_ATTRIBUTE, _stringifyState(inputs, `<${tagName}>`));
   }
 
-  if (withDirectives) {
-    applyTemplateDirectives(element as unknown as Element, context, config, branchDirectives);
+  const created = new Array<ServerOutput>();
+  if (withDirectives && (config.directives || branchDirectives.length)) {
+    try {
+      applyTemplateDirectives(element as unknown as Element, context, config, branchDirectives, foreign || isVoidElement(tagName) ? undefined : toCreation(element, config, created));
+    } catch (error) {
+      created.forEach(abandonOutput);
+      throw error;
+    }
   }
 
   out.push(writeStartTag(tagName, element as unknown as Element));
@@ -100,7 +109,132 @@ function writeElement(out: ServerOutput, context: _Context, config: ServerElemen
 
   if (element.innerHTML !== undefined) {
     out.push(element.innerHTML);
+    created.forEach(abandonOutput);
+    return;
   }
+
+  for (let i = 0; i < created.length; i++) {
+    for (let j = 0; j < created[i].length; j++) {
+      out.push(created[i][j]);
+    }
+  }
+}
+
+/**
+ * Returns what renders the components the directives of an element create into it (see `ServerRuntime.creation`). Beside
+ * the children the template gives the element, which the hydration adopts in their place, they are left to the browser:
+ * in development a warning tells it.
+ *
+ * @param element - The element.
+ * @param config - The element, as the template describes it.
+ * @param created - Receives the output of each component, in their order.
+ * @returns What renders the components.
+ */
+function toCreation(element: ServerElement, { tagName, children }: ServerElementConfig, created: ServerOutput[]): ServerCreation {
+  return {
+    element,
+    create: (Component, options) => {
+      if (_DEV_MODE && children) {
+        console.warn(`Xaendar: a directive of <${tagName}> creates <${customElements.getName(Component)}> in it, and the template gives it children too: the component is not in the page of the server, the browser alone creates it. Leave the element empty in the template, or create the component in another one`);
+      }
+
+      return children ? undefined : renderCreated(created, element, Component, options);
+    }
+  };
+}
+
+/**
+ * Renders a component a directive creates with `createComponent` into the element it is applied to, as its start tag is
+ * about to be written: as the component of a template, its inputs set once and its directives applied, marked with
+ * `_CREATED_ATTRIBUTE`, for the `createComponent` of the browser to adopt it. A component rendering only in the browser
+ * is written empty, none of its code running: the element of its reference is a plain one of the server DOM. The nodes of
+ * `content` are left to the browser, and so are a component whose class does not render on the server and one of a scope:
+ * the shadow root holding it, whose start tag is written already, would give it the global registry.
+ *
+ * @param created - Receives the output of the component, which the destruction of the component takes out.
+ * @param parent - The element.
+ * @param Component - The class of the component.
+ * @param options - The options of `createComponent`.
+ * @returns The reference to the component, `undefined` when it is left to the browser.
+ */
+function renderCreated<Component extends CustomElement>(created: ServerOutput[], parent: ServerElement, Component: Constructor<Component>, options: CreateComponentOptionsWithOptionalTarget<Component>): ComponentRef<Component> | undefined {
+  const { directives } = options;
+  const name = options.scope ? null : customElements.getName(Component);
+  const definition = _getServerRender(Component);
+  const extended = _getExtendedTagName(Component);
+  const clientOnly = _isClientComponent(Component);
+  if (!name || (!definition && extended === undefined && !clientOnly)) {
+    return undefined;
+  }
+
+  const tagName = extended ?? name;
+  const is = extended === undefined ? undefined : name;
+  const submits = collectCreatedEvents(options);
+  const mark = (element: Element): void => {
+    element.setAttribute(_CREATED_ATTRIBUTE, '');
+    if (submits) {
+      element.setAttribute(_SUBMIT_ATTRIBUTE, '');
+    }
+  };
+  let element!: Component;
+  const output = renderLater([], out => _renderInTree((_getComponentRuntime() as Partial<ServerRuntime>).styles, parent as unknown as ServerHTMLElement, () => {
+    if (clientOnly) {
+      element = createServerElement(tagName, is) as unknown as Component;
+      mark(element);
+      writeClientComponent(out, tagName, element, undefined, getSsrMetadata(Component)?.hydrate);
+    } else {
+      element = _renderComponent(out, tagName, is, Component, definition, bound => {
+        mark(bound);
+        _setCreatedInputs(bound, Component, options.properties);
+        return undefined;
+      }, undefined, directives && (rendered => applyCreatedDirectives(rendered, directives)));
+    }
+
+    if (!isVoidElement(tagName)) {
+      out.push(`</${tagName}>`);
+    }
+  }));
+  created.push(output);
+  return {
+    element,
+    destroy: () => {
+      const index = created.indexOf(output);
+      if (index >= 0) {
+        created.splice(index, 1);
+        abandonOutput(output);
+      }
+    }
+  };
+}
+
+/**
+ * Adds to the events of the page the native ones and the outputs `createComponent` listens to on a component, for itself
+ * and for the directives it applies, as the ones of a template: the event contract records them before the hydration.
+ *
+ * @param options - The options of `createComponent`.
+ * @returns `true` when it listens to `submit` (see {@link collectHostListeners}).
+ */
+function collectCreatedEvents({ events, directives }: Pick<CreateComponentOptionsWithOptionalTarget<CustomElement>, 'directives' | 'events'>): boolean {
+  const pageEvents = (_getComponentRuntime() as Partial<ServerRuntime>).events;
+  const groups: object[] = [...events ?? []];
+  for (const entry of directives ?? []) {
+    if (typeof entry !== 'function') {
+      groups.push(...entry.events ?? []);
+    }
+  }
+
+  let submits = false;
+  for (const group of groups) {
+    for (const name of Object.keys(group)) {
+      // The condition of the group, which no event is named as
+      if (name !== 'condition') {
+        pageEvents?.add(name);
+        submits ||= name === 'submit';
+      }
+    }
+  }
+
+  return submits;
 }
 
 /**
@@ -790,17 +924,18 @@ function valueOf({ value }: ServerAttribute, context: _Context): unknown {
  * @param context - The runtime context of the element.
  * @param config - The element, with its directives, if any.
  * @param branches - The directives of the selected branches.
+ * @param creation - What renders the components they create into the element, `undefined` to leave them to the browser.
  * @throws When no custom directive is registered for the selector of a directive.
  */
-function applyTemplateDirectives(element: Element, context: _Context, { tagName, directives, children }: ServerElementConfig, branches: ReadonlyArray<readonly ServerDirective[]>): void {
+function applyTemplateDirectives(element: Element, context: _Context, { tagName, directives, children }: ServerElementConfig, branches: ReadonlyArray<readonly ServerDirective[]>, creation?: ServerCreation): void {
   // What the code of a component assigned to its own content is not of its directives
   const own = element.innerHTML;
   if (directives?.length) {
-    applyDirectives(element, context, directives);
+    applyDirectives(element, context, directives, creation);
   }
 
   for (let i = 0; i < branches.length; i++) {
-    applyDirectives(element, context, branches[i]);
+    applyDirectives(element, context, branches[i], creation);
   }
 
   if (_DEV_MODE && children && element.innerHTML && element.innerHTML !== own) {
@@ -809,37 +944,74 @@ function applyTemplateDirectives(element: Element, context: _Context, { tagName,
 }
 
 /**
- * Applies custom directives to an element, as the client does once its bindings are applied (see {@link _ssrStartTag}),
- * after the host directives of a component: each one is constructed and given the element, its properties are set, then `onInit` runs and the attributes and the
- * classes of its `@HostAttribute` are written.
+ * Applies custom directives to an element, as the client does once its bindings are applied (see {@link _ssrStartTag}).
  *
  * @param element - The element.
  * @param context - The runtime context of the element.
  * @param directives - The directives.
+ * @param creation - What renders the components they create into the element, `undefined` to leave them to the browser.
  * @throws When no custom directive is registered for the selector of a directive.
  */
-function applyDirectives(element: Element, context: _Context, directives: readonly ServerDirective[]): void {
-  const hostDirectives = element instanceof CustomElement ? element.hostDirectives.size : 0;
+function applyDirectives(element: Element, context: _Context, directives: readonly ServerDirective[], creation: ServerCreation | undefined): void {
   for (let i = 0; i < directives.length; i++) {
     const descriptor = directives[i];
     const { attributes, order } = descriptor;
-    const Directive = _resolveDirective(descriptor, CustomDirective, context);
-    const directive = new Directive();
-    directive[_SET_DIRECTIVE_ELEMENT] = element;
-    directive[_DIRECTIVE_ORDER] = hostDirectives + (order ?? 0);
-    if (attributes?.length) {
-      for (let j = 0; j < attributes.length; j++) {
-        const attribute = attributes[j];
-        attribute.setter(context, directive, attribute);
+    applyDirective(element, _resolveDirective(descriptor, CustomDirective, context), order ?? 0, directive => {
+      if (attributes?.length) {
+        for (let j = 0; j < attributes.length; j++) {
+          const attribute = attributes[j];
+          attribute.setter(context, directive, attribute);
+        }
       }
-    }
+    }, creation);
+  }
+}
 
+/**
+ * Applies the custom directives `createComponent` gives a component (see {@link renderCreated}), once it is rendered: the
+ * ones without condition, then the ones whose condition holds, as the browser does.
+ *
+ * @param element - The element of the component.
+ * @param entries - The directives, as `createComponent` takes them.
+ * @throws When a directive is not a custom directive, and as `createComponent`, for the inputs.
+ */
+function applyCreatedDirectives(element: Element, entries: NonNullable<CreateComponentOptionsWithOptionalTarget<CustomElement>['directives']>): void {
+  const directives = entries.map(entry => typeof entry === 'function' ? { directive: entry } : entry);
+  const applied = [...directives.filter(({ condition }) => !condition), ...directives.filter(({ condition }) => condition?.())];
+  for (const { directive: Directive, properties } of applied) {
+    applyDirective(element, _resolveDirective({ selector: Directive }, CustomDirective, undefined), 0, directive => _setCreatedInputs(directive, Directive, properties), undefined);
+  }
+}
+
+/**
+ * Applies a custom directive to an element, after the host directives of a component: it is constructed and given the
+ * element, its properties are set, then `onInit` runs and the attributes and the classes of its `@HostAttribute` are
+ * written.
+ *
+ * @param element - The element.
+ * @param Directive - The class of the directive.
+ * @param order - The position of the directive among the ones the template gives the element.
+ * @param bind - Sets the properties of the directive.
+ * @param creation - What renders the components its `onInit` creates into the element, if any.
+ */
+function applyDirective(element: Element, Directive: Constructor<CustomDirective>, order: number, bind: Function<[directive: CustomDirective], void>, creation: ServerCreation | undefined): void {
+  const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
+  const directive = new Directive();
+  directive[_SET_DIRECTIVE_ELEMENT] = element;
+  directive[_DIRECTIVE_ORDER] = (element instanceof CustomElement ? element.hostDirectives.size : 0) + order;
+  bind(directive);
+  const previous = runtime.creation;
+  runtime.creation = creation;
+  try {
     runOnInit(directive);
-    _applyHostAttributes(directive, element);
-    // Its listeners are added once the element hydrates: the contract records their events meanwhile
-    if (collectHostListeners(Directive, (_getComponentRuntime() as Partial<ServerRuntime>).events)) {
-      element.setAttribute(_SUBMIT_ATTRIBUTE, '');
-    }
+  } finally {
+    runtime.creation = previous;
+  }
+
+  _applyHostAttributes(directive, element);
+  // Its listeners are added once the element hydrates: the contract records their events meanwhile
+  if (collectHostListeners(Directive, runtime.events)) {
+    element.setAttribute(_SUBMIT_ATTRIBUTE, '');
   }
 }
 

@@ -12,7 +12,7 @@ await vi.hoisted(async () => {
   loadServerDom();
 });
 
-const { _defineDirective, _scope, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setExpressionStyling, _setExpressionProperty, _setInput, _setProperty, createScope, CustomDirective, CustomElement, HostAttribute, Property, Query } = await import('@xaendar/core');
+const { _defineDirective, _scope, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setExpressionStyling, _setExpressionProperty, _setInput, _setProperty, createComponent, createScope, CustomDirective, CustomElement, HostAttribute, Property, Query } = await import('@xaendar/core');
 
 /**
  * The layout of a scope holding its header alone, whose 5 slots the runtime reserves.
@@ -347,6 +347,168 @@ describe('the content a directive assigns', () => {
     _ssrComponent([], context, config('fillProbe'));
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('a directive of <ssr-own-content> writes its content'));
     warn.mockRestore();
+  });
+});
+
+describe('the components a directive creates in its element', () => {
+  type Options = Omit<Parameters<typeof createComponent>[1], 'owner'>;
+  /**
+   * What the directive does as it starts.
+   */
+  let start: (directive: InstanceType<typeof CustomDirective>) => void = () => undefined;
+
+  /**
+   * A directive running the code of each test.
+   */
+  class MakerProbeDirective extends CustomDirective {
+    public onInit(): void {
+      start(this);
+    }
+  }
+  _defineDirective('makerProbe', MakerProbeDirective);
+
+  class MadeElement extends CustomElement { }
+  customElements.define('ssr-made', MadeElement);
+  _defineServerRender(MadeElement, (out: ServerOutput) => {
+    out.push('made');
+  });
+  const MADE = '<ssr-made data-xd-created=""><template shadowrootmode="open">made</template></ssr-made>';
+
+  /**
+   * Writes the start tag of an element applying the directive, in a page.
+   */
+  function write(config: Partial<ServerElementConfig> = {}, writer = _ssrStartTag) {
+    const out: ServerOutput = [];
+    const runtime = _createServerRuntime(undefined);
+    _runOnServer(runtime, () => writer(out, context, { tagName: 'div', directives: [{ selector: 'makerProbe' }], ...config } as ServerElementConfig));
+    return { html: out.join(''), runtime };
+  }
+
+  /**
+   * Creates a component in the element of a directive.
+   */
+  const make = (owner: InstanceType<typeof CustomDirective>, options: object = {}, Component: typeof CustomElement = MadeElement) => createComponent(Component as new () => MadeElement, { ...options as Options, owner });
+
+  it('are written after its start tag, in their order, a destroyed one taken out', () => {
+    let parent: unknown;
+    start = directive => {
+      parent = make(directive).element.parentNode === (directive.element as unknown);
+      const dropped = make(directive);
+      dropped.destroy();
+      dropped.destroy();
+      make(directive);
+    };
+
+    expect(write().html).toBe(`<div>${MADE}${MADE}`);
+    expect(parent).toBe(true);
+  });
+
+  it('are constructed alone in another target, in a void element, beside the content of a directive or of a foreign element, in a scope, and without a render on the server', () => {
+    class UnrenderedElement extends CustomElement { }
+    customElements.define('ssr-unrendered', UnrenderedElement);
+    class ScopedMadeElement extends MadeElement { }
+    const scope = createScope('ssr-made-scope', { elements: { 'made-scoped': ScopedMadeElement } });
+    start = directive => {
+      expect(make(directive, { target: {} }).element).toBeInstanceOf(MadeElement);
+      expect(make(directive, {}, UnrenderedElement).element).toBeInstanceOf(UnrenderedElement);
+      expect(make(directive, { scope }, ScopedMadeElement).element).toBeInstanceOf(ScopedMadeElement);
+    };
+    expect(write().html).toBe('<div>');
+
+    start = directive => make(directive);
+    expect(write({ tagName: 'input' }).html).toBe('<input>');
+
+    start = directive => {
+      make(directive);
+      directive.element.innerHTML = '<b>own</b>';
+    };
+    expect(write().html).toBe('<div><b>own</b>');
+
+    class ForeignMakerElement extends HTMLElement {
+      public [Symbol.for('xaendar.serverContent')]() {
+        return MadeElement;
+      }
+    }
+    customElements.define('ssr-foreign-maker', ForeignMakerElement);
+    start = directive => make(directive);
+    expect(write({ tagName: 'ssr-foreign-maker' }, _ssrForeignElement).html).toBe('<ssr-foreign-maker><ssr-made><template shadowrootmode="open">made</template></ssr-made>');
+  });
+
+  it('are constructed alone when the directive of a component creates them, in it or as it renders', () => {
+    class MakingElement extends CustomElement { }
+    customElements.define('ssr-making', MakingElement);
+    _defineServerRender(MakingElement, (out: ServerOutput) => {
+      out.push('making');
+    });
+    let outer: InstanceType<typeof CustomDirective> | undefined;
+    start = directive => {
+      outer ??= directive;
+      // Applied to the component, it creates another one in the element around while this one is written
+      directive === outer ? make(directive, { directives: [MakerProbeDirective] }, MakingElement) : make(directive, { target: outer.element });
+    };
+
+    expect(write().html).toBe('<div><ssr-making data-xd-created=""><template shadowrootmode="open">making</template></ssr-making>');
+  });
+
+  it('hold the attributes of their directives, the ones without condition first, and tell the page the events they listen to', () => {
+    class TitleProbeDirective extends CustomDirective {
+      public declare text: () => string;
+      public onInit(): void {
+        this.element.setAttribute('title', `${this.element.getAttribute('title') ?? ''}${this.text()}`);
+      }
+    }
+    const title = Property('plain') as unknown as (target: unknown, context: unknown) => { get(this: object): unknown };
+    const metadata: DecoratorMetadataObject = {};
+    const { get } = title(accessorStorage(), { name: 'text', metadata });
+    Object.defineProperty(TitleProbeDirective.prototype, 'text', { get });
+    Object.defineProperty(TitleProbeDirective, Symbol.for('Symbol.metadata'), { value: metadata });
+    start = directive => make(directive, {
+      events: [{ condition: () => false, click: () => undefined }],
+      directives: [
+        { directive: TitleProbeDirective, condition: () => true, properties: [{ text: () => ' last' }], events: [{ submit: () => undefined }] },
+        { directive: TitleProbeDirective, condition: () => false },
+        TitleProbeDirective
+      ]
+    });
+    const { html, runtime } = write();
+
+    expect(html).toContain('<ssr-made data-xd-created="" data-xd-submit="" title="plain last">');
+    expect([...runtime.events]).toEqual(['click', 'submit']);
+  });
+
+  it('hold the is of a built-in element they customize, and the trigger of one rendering only in the browser', () => {
+    class LocalMadeElement extends CustomElement { }
+    Object.defineProperty(LocalMadeElement, Symbol.for('Symbol.metadata'), { value: { render: false, hydrate: 'visible' } });
+    customElements.define('ssr-made-local', LocalMadeElement);
+    class InputMadeElement extends CustomElement { }
+    Object.defineProperty(InputMadeElement, Symbol.for('Symbol.metadata'), { value: { extends: 'input' } });
+    customElements.define('ssr-made-input', InputMadeElement, { extends: 'input' });
+    start = directive => {
+      make(directive, {}, LocalMadeElement);
+      make(directive, {}, InputMadeElement);
+    };
+
+    expect(write().html).toBe('<div><ssr-made-local data-xd-created="" data-xd-client="" data-xd-hydrate="visible"></ssr-made-local>'
+      + '<input is="ssr-made-input" data-xd-created="" data-xd-client="">');
+  });
+
+  it('leave their parts rendered later when the directive throws, whose failure ends no process', async () => {
+    class LaterMadeElement extends CustomElement { }
+    customElements.define('ssr-later-made', LaterMadeElement);
+    _defineServerRender(LaterMadeElement, (out: ServerOutput) => {
+      out.push(Promise.reject(new Error('later')));
+    });
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    start = directive => {
+      make(directive, {}, LaterMadeElement);
+      throw new Error('start');
+    };
+
+    expect(() => write()).toThrow('start');
+    await new Promise(resolve => setTimeout(resolve));
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });
 
