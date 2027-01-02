@@ -63,7 +63,18 @@ describe('createExtensionResolver()', () => {
     expect(resolve('./module.mjs', CONTEXT, () => ({ url, format: 'module' }))).toEqual({ url: `${url}?v=12000`, format: 'module' });
   });
 
-  it('leaves the others under their URL, and every module in a build', () => {
+  it('gives it to the modules of an extension out of the bundle too, not to the running compiler nor to what it imports', () => {
+    const resolve = createExtensionResolver('file:///work/app/compiler.js', root, versionUrl);
+    const found: ResolveFnOutput = { url, format: 'module' };
+    const extension = { ...CONTEXT, parentURL: `${CONTEXT.parentURL}?v=1` };
+
+    expect(resolve('./module.mjs', extension, () => found)).toEqual({ url: `${url}?v=12000`, format: 'module' });
+    expect(resolve('@xaendar/compiler/extension', extension, () => found)).toBe(found);
+    expect(resolve('./module.mjs', CONTEXT, () => found)).toBe(found);
+    expect(resolve('./module.mjs', { ...CONTEXT, parentURL: undefined }, () => found)).toBe(found);
+  });
+
+  it('leaves the others under their URL', () => {
     const resolve = createExtensionResolver(undefined, root, versionUrl);
     const kept: ResolveFnOutput[] = [{ url: 'node:fs', format: 'builtin' }, { url, format: 'commonjs' }, { url: `${url}?v=1`, format: 'module' }];
 
@@ -73,6 +84,5 @@ describe('createExtensionResolver()', () => {
 
     const found: ResolveFnOutput = { url, format: 'module' };
     expect(resolve('./module.mjs', { ...CONTEXT, conditions: ['node', 'require'] }, () => found)).toBe(found);
-    expect(createExtensionResolver('file:///work/app/compiler.js', root, versionUrl)('./module.mjs', CONTEXT, () => found)).toBe(found);
   });
 });

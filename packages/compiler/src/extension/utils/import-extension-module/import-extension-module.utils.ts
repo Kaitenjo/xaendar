@@ -16,7 +16,7 @@ let failures = 0;
 
 /**
  * Imports the module of a compiler extension, or of the tools a package builds beside it, under the time it was modified
- * at: a module changed is imported again, in the language server with the modules it imports that changed too.
+ * at: a module changed is imported again, with the modules it imports that changed too.
  *
  * An extension imports `@xaendar/compiler/extension`, and gets the compiler importing it, in the editor the one of the
  * project (see {@link createExtensionResolver}), whatever its own package reaches: the contexts and the nodes an extension takes
