@@ -78,12 +78,12 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `compiler` | node | common, internals, types | template → render code + type-check |
 | `ssr-compiler` | node | common, compiler, internals, types | template → server render code |
 | `language-core` | node | common, compiler, internals | language service |
-| `language-server` | not built | common, compiler, design-tokens, language-core, types | LSP server, bundled by the extension and the plugin |
+| `language-server` | node | common, compiler, design-tokens, language-core, types | LSP server, started by `xd language-server` for any editor, bundled by the extension and the plugin |
 | `design-tokens` | node, on the versions Vite runs on | — (optional peer vite) | design tokens of any project built by Vite, with Xaendar or not: the `designTokens` plugin (their stylesheets linked by the pages, `light-dark()` kept, warnings on the custom properties with no value) and `DesignTokenProject`, the reader the editor shares |
 | `pwa` | browser; entry `@xaendar/pwa/vite` for Node | — (optional peer vite) | an application built by Vite, with Xaendar or not, usable offline and installable: the `pwa` plugin (the service worker storing the files of the build, the web app manifest linked and checked) and `registerServiceWorker`, telling the page of a new version |
 | `devtools` | browser; panel built by the CLI | internals, types; peer core, optional peer di (types only) | the devtools `xd start` adds to the page: the agent reading the application and the panel, an application in a frame, which is the folder of the browser extension too |
 | `build-tools` | node | common, compiler, design-tokens, devtools (served), internals, language-core, ssr-compiler, types | Vite plugin, `buildLibrary` |
-| `cli` | node | build-tools, common, compiler, design-tokens, internals, language-core, pwa; i18n for development (type-only, loaded at run time from the project) | the `xd` CLI |
+| `cli` | node | build-tools, common, compiler, design-tokens, internals, language-core, language-server, pwa; i18n for development (type-only, loaded at run time from the project) | the `xd` CLI |
 | `create-xaendar` | node | cli | the package `npm create xaendar my-app` runs, published without the scope: `xd new` with its arguments |
 | `storybook` | node; its preview in the browser | internals; peer cli, core, reactivity, signals, types | the framework package of Storybook: the stories of the components of a project, compiled as `xd start` does, their inputs changed in place, their reference page read from the sources; `xd add storybook` sets it up |
 | `eslint-plugin` | node | — | ESLint rules, with types, for the mistakes with signals, effects and HTML TypeScript accepts; the ones of the templates are in `compiler` and `language-core` |

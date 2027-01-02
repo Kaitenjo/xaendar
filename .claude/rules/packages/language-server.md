@@ -5,7 +5,10 @@ paths:
 
 # @xaendar/language-server
 
-LSP server (`vscode-languageserver`) for templates, used by `vscode-client` and, bundled, by `plugins/xaendar`.
+LSP server (`vscode-languageserver`) for templates: published, for `xd language-server` of the CLI, which any editor starts, and bundled from `server.ts` by `vscode-client` and `plugins/xaendar`.
+
+- `startLanguageServer` is its only export. `createConnection` reads the transport from `process.argv`, never from streams given to it: only `--stdio` there makes `vscode-languageserver` replace `console.*`, without which a `console.log` of a compiler extension would write into the protocol.
+- The items of the blocks that open the suggestions again name `editor.action.triggerSuggest`, a command of VS Code: the configuration of the other editors on the site defines it, or the editor ignores it.
 
 - Only `file:` documents count: the selector of `vscode-client` names the scheme, and the server leaves out the others (the `git:` copies of a diff would replace the overlay of the file).
 - On synchronized `.xd.component.ts` files it also publishes the decorators' diagnostics (`validateComponent`). Only templates reach `validate` (`_getAnalysis` returns nothing for a component file): their empty diagnostics would replace the decorators'.
