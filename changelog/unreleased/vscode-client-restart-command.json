@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "vscode-client"
+  ],
+  "en": "The command *Xaendar: Restart Language Server* of VS Code stops the language server, also one that no longer answers, and starts another, without reloading the window. One that no longer answers also ends when the window is closed or reloaded, instead of running on.",
+  "it": "Il comando *Xaendar: Restart Language Server* di VS Code ferma il language server, anche se non risponde più, e ne avvia un altro, senza ricaricare la finestra. Un server che non risponde più finisce anche quando la finestra si chiude o si ricarica, invece di restare in esecuzione."
+}

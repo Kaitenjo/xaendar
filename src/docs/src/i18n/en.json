@@ -6308,6 +6308,10 @@
           "callout2": {
             "heading": "Formatting needs closed tags",
             "body": "Formatting works while the template does not compile, but only when all of its tags and blocks are closed: otherwise the template is left as it is. So is one holding a comment written inside a name, <code>dis&lt;!-- … --&gt;abled</code>, or between a keyword and its parentheses or braces, <code>@if (ready) &lt;!-- … --&gt; {</code>."
+          },
+          "callout3": {
+            "heading": "The server does not answer",
+            "body": "Run <em>Xaendar: Restart Language Server</em> from the command palette: it starts another server, also when the one there is no longer answers, and the window stays open. The command is there once the server has started. The <em>Xaendar Language Server</em> channel of the <em>Output</em> panel keeps what the servers wrote. To see the messages exchanged with the server, choose the <code>Trace</code> level for that channel with <em>Developer: Set Log Level...</em>: they hold names and times, not the text of your files, so you can attach them to an issue."
           }
         },
         "summary": {
@@ -6412,7 +6416,7 @@
         "loading": {
           "title": "Loading and reloading",
           "p1": "The Vite plugin loads the extensions once, when the command starts, so a command that goes on running, such as <code>xd start</code> or <code>xd test</code> watching the specs, needs a restart after the code of an extension changes. After the list of <code>xaendar.json</code> does, <code>xd start</code> restarts by itself, <code>xd test</code> does not.",
-          "p2": "The language server watches <code>package.json</code>, <code>package-lock.json</code>, <code>xaendar.json</code> and the module of each extension, loads the extensions again when one changes, and validates the open templates. The new code of an extension is loaded with the one of the ES modules it imports; these are not watched, so after changing one alone save the module of the extension too. The CommonJS modules keep the old code until the server restarts, as all the imported ones do on a Node older than 22.15, which VS Code has before 1.101: there the server tells it, and <em>Developer: Reload Window</em> restarts it. The Claude Code plugin registers no watcher: restart Claude Code after installing or changing an extension."
+          "p2": "The language server watches <code>package.json</code>, <code>package-lock.json</code>, <code>xaendar.json</code> and the module of each extension, loads the extensions again when one changes, and validates the open templates. The new code of an extension is loaded with the one of the ES modules it imports; these are not watched, so after changing one alone save the module of the extension too. The CommonJS modules keep the old code until the server restarts, as all the imported ones do on a Node older than 22.15, which VS Code has before 1.101: there the server tells it, and <em>Xaendar: Restart Language Server</em> restarts it. The Claude Code plugin registers no watcher: restart Claude Code after installing or changing an extension."
         },
         "testing": {
           "title": "Testing it",

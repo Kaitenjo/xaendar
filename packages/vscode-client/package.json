@@ -48,6 +48,14 @@
     }
   },
   "contributes": {
+    "commands": [
+      {
+        "command": "xaendar.restartLanguageServer",
+        "title": "Restart Language Server",
+        "category": "Xaendar",
+        "enablement": "xaendar.serverStarted"
+      }
+    ],
     "configuration": {
       "title": "Xaendar",
       "properties": {

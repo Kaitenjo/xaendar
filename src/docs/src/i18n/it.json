@@ -6308,6 +6308,10 @@
           "callout2": {
             "heading": "La formattazione richiede tag chiusi",
             "body": "La formattazione funziona anche finché il template non compila, ma solo se tutti i suoi tag e blocchi sono chiusi: altrimenti il template resta com’è. Resta com’è anche quello che contiene un commento scritto dentro un nome, <code>dis&lt;!-- … --&gt;abled</code>, o fra una keyword e le sue parentesi o graffe, <code>@if (ready) &lt;!-- … --&gt; {</code>."
+          },
+          "callout3": {
+            "heading": "Il server non risponde",
+            "body": "Esegui <em>Xaendar: Restart Language Server</em> dalla palette dei comandi: avvia un altro server, anche quando quello che c’è non risponde più, e la finestra resta aperta. Il comando c’è da quando il server è partito. Il canale <em>Xaendar Language Server</em> del pannello <em>Output</em> conserva ciò che i server hanno scritto. Per vedere i messaggi scambiati con il server, scegli per quel canale il livello <code>Trace</code> con <em>Developer: Set Log Level...</em>: contengono nomi e tempi, non il testo dei tuoi file, quindi puoi allegarli a una issue."
           }
         },
         "summary": {
@@ -6412,7 +6416,7 @@
         "loading": {
           "title": "Caricamento e ricaricamento",
           "p1": "Il plugin Vite carica le estensioni una volta, all’avvio del comando, quindi un comando che continua a girare, come <code>xd start</code> o <code>xd test</code> che osserva le spec, va riavviato dopo che il codice di un’estensione cambia. Quando cambia l’elenco di <code>xaendar.json</code>, <code>xd start</code> si riavvia da solo, <code>xd test</code> no.",
-          "p2": "Il language server osserva <code>package.json</code>, <code>package-lock.json</code>, <code>xaendar.json</code> e il modulo di ogni estensione, ricarica le estensioni quando uno cambia, e valida di nuovo i template aperti. Il nuovo codice di un’estensione è caricato insieme a quello dei moduli ES che importa; questi non sono osservati, quindi dopo averne cambiato uno solo salva anche il modulo dell’estensione. I moduli CommonJS mantengono il vecchio codice finché il server non si riavvia, come tutti quelli importati su un Node precedente al 22.15, quello di VS Code prima della 1.101: lì il server lo dice, e <em>Developer: Reload Window</em> lo riavvia. Il plugin di Claude Code non registra osservatori: riavvia Claude Code dopo aver installato o cambiato un’estensione."
+          "p2": "Il language server osserva <code>package.json</code>, <code>package-lock.json</code>, <code>xaendar.json</code> e il modulo di ogni estensione, ricarica le estensioni quando uno cambia, e valida di nuovo i template aperti. Il nuovo codice di un’estensione è caricato insieme a quello dei moduli ES che importa; questi non sono osservati, quindi dopo averne cambiato uno solo salva anche il modulo dell’estensione. I moduli CommonJS mantengono il vecchio codice finché il server non si riavvia, come tutti quelli importati su un Node precedente al 22.15, quello di VS Code prima della 1.101: lì il server lo dice, e <em>Xaendar: Restart Language Server</em> lo riavvia. Il plugin di Claude Code non registra osservatori: riavvia Claude Code dopo aver installato o cambiato un’estensione."
         },
         "testing": {
           "title": "Testarla",

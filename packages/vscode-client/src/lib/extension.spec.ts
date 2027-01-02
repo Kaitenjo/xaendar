@@ -6,18 +6,25 @@ import { TEMPLATE_LANGUAGE } from './constants/template-language.const';
 
 const mocks = vi.hoisted(() => ({
   start: vi.fn(),
-  stop: vi.fn(),
+  dispose: vi.fn(),
+  registerCommand: vi.fn(),
+  executeCommand: vi.fn(),
+  createOutputChannel: vi.fn(),
   LanguageClient: vi.fn(),
   onceXaendarIsUsed: vi.fn(),
   workspace: { isTrusted: true, onDidGrantWorkspaceTrust: vi.fn() }
 }));
 
-vi.mock('vscode', () => ({ workspace: mocks.workspace }));
+vi.mock('vscode', () => ({
+  commands: { registerCommand: mocks.registerCommand, executeCommand: mocks.executeCommand },
+  window: { createOutputChannel: mocks.createOutputChannel },
+  workspace: mocks.workspace
+}));
 
 vi.mock('vscode-languageclient/node', () => ({
   TransportKind: { ipc: 1 },
   LanguageClient: mocks.LanguageClient.mockImplementation(function () {
-    return { start: mocks.start, stop: mocks.stop };
+    return { start: mocks.start, dispose: mocks.dispose };
   })
 }));
 
@@ -33,12 +40,25 @@ beforeEach(() => {
   context.subscriptions.length = 0;
   mocks.workspace.isTrusted = true;
   mocks.start.mockResolvedValue(undefined);
-  mocks.stop.mockResolvedValue(undefined);
+  mocks.dispose.mockResolvedValue(undefined);
+  mocks.registerCommand.mockReturnValue('command');
+  mocks.createOutputChannel.mockReturnValue('log');
   mocks.onceXaendarIsUsed.mockImplementation((start: () => void) => {
     start();
     return 'waiting';
   });
 });
+
+/**
+ * Starts the extension in a workspace using Xaendar.
+ *
+ * @returns The command that restarts the language server, and what deactivates the extension.
+ */
+async function start(): Promise<{ restart: () => Promise<void>, deactivate: () => Promise<void> }> {
+  const { activate, deactivate } = await import('./extension');
+  activate(context);
+  return { restart: mocks.registerCommand.mock.calls[0][1], deactivate };
+}
 
 describe('extension', () => {
   it('starts the language server and the client serving the templates and the component files', async () => {
@@ -58,6 +78,8 @@ describe('extension', () => {
       { scheme: 'file', pattern: '**/*.{css,scss,sass,less,pcss,postcss,sss,styl,stylus}' }
     ]);
     expect(clientOptions.synchronize).toBeUndefined();
+    expect(mocks.createOutputChannel).toHaveBeenCalledWith('Xaendar Language Server', { log: true });
+    expect(clientOptions.outputChannel).toBe('log');
     expect(mocks.start).toHaveBeenCalled();
   });
 
@@ -68,7 +90,59 @@ describe('extension', () => {
     activate(context);
 
     expect(mocks.LanguageClient).not.toHaveBeenCalled();
-    expect(deactivate()).toBeUndefined();
+    expect(mocks.registerCommand).not.toHaveBeenCalled();
+    expect(mocks.executeCommand).not.toHaveBeenCalled();
+    await deactivate();
+    expect(mocks.dispose).not.toHaveBeenCalled();
+  });
+
+  it('gives the command that restarts the server, shown once the server starts', async () => {
+    const { contributes } = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf-8'));
+    const [{ command, enablement }] = contributes.commands;
+
+    await start();
+
+    expect(mocks.registerCommand).toHaveBeenCalledExactlyOnceWith(command, expect.any(Function));
+    expect(mocks.executeCommand).toHaveBeenCalledExactlyOnceWith('setContext', enablement, true);
+  });
+
+  it('restarts the server with a new client writing in the same log, which deactivate stops', async () => {
+    const { restart, deactivate } = await start();
+    const last = { start: vi.fn().mockResolvedValue(undefined), dispose: vi.fn().mockResolvedValue(undefined) };
+    mocks.LanguageClient.mockImplementationOnce(function () {
+      return last;
+    });
+
+    await restart();
+    await deactivate();
+
+    expect(mocks.dispose).toHaveBeenCalledOnce();
+    expect(mocks.LanguageClient).toHaveBeenCalledTimes(2);
+    expect(mocks.LanguageClient.mock.calls[1][3].outputChannel).toBe('log');
+    expect(mocks.createOutputChannel).toHaveBeenCalledOnce();
+    expect(last.start).toHaveBeenCalledOnce();
+    expect(last.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('starts another server when the one there is does not stop, or the new one does not start', async () => {
+    mocks.dispose.mockRejectedValue(new Error('Stopping the server timed out'));
+    const { restart } = await start();
+    mocks.start.mockRejectedValue(new Error('no server'));
+
+    await expect(restart()).resolves.toBeUndefined();
+
+    expect(mocks.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('restarts once for two quick calls, and again when a server is blocked while it starts', async () => {
+    mocks.start.mockReturnValue(new Promise(() => undefined));
+    const { restart } = await start();
+
+    await Promise.all([restart(), restart()]);
+    expect(mocks.LanguageClient).toHaveBeenCalledTimes(2);
+
+    await restart();
+    expect(mocks.LanguageClient).toHaveBeenCalledTimes(3);
   });
 
   it('starts the server of a folder not trusted once it is, giving its templates the features of HTML meanwhile', async () => {
@@ -116,7 +190,7 @@ describe('extension', () => {
 
     activate(context);
 
-    expect(context.subscriptions).toEqual(['html features', 'tag closing', 'waiting']);
+    expect(context.subscriptions).toEqual(['html features', 'tag closing', 'log', 'command', 'waiting']);
   });
 
   it('declares the language of the templates, formatted by the extension, and changes no setting of HTML', () => {
@@ -145,10 +219,27 @@ describe('extension', () => {
   it('stops the client once deactivated, doing nothing if it never started', async () => {
     const { activate, deactivate } = await import('./extension');
 
-    expect(deactivate()).toBeUndefined();
+    await deactivate();
+    expect(mocks.dispose).not.toHaveBeenCalled();
 
     activate(context);
     await deactivate();
-    expect(mocks.stop).toHaveBeenCalled();
+    expect(mocks.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('once deactivated waits for the process of a server that did not stop, also one the command replaced', async () => {
+    vi.useFakeTimers();
+    const { restart, deactivate } = await start();
+    mocks.dispose.mockRejectedValueOnce(new Error('Stopping the server timed out'));
+    await restart();
+    const deactivated = vi.fn();
+
+    deactivate().then(deactivated);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(deactivated).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(deactivated).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 });

@@ -13,6 +13,12 @@ Language support for [Xaendar](https://github.com/Kaitenjo/xaendar) templates, t
 
 The extension activates on templates, TypeScript and CSS (Sass, Less, Stylus and PostCSS too) files, and starts its language server only where it finds an `xaendar.json`, a template or a component file. In a folder you have not trusted the server stays off, since it runs the compiler extensions of the project: the templates keep their colors and what VS Code gives HTML, and are not formatted.
 
+## Commands
+
+| Command | Description |
+| --- | --- |
+| `Xaendar: Restart Language Server` | Stops the language server, also one that no longer answers, and starts another. It is there once the server has started. |
+
 ## Settings
 
 | Setting | Default | Description |
