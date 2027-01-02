@@ -1303,8 +1303,8 @@ var require_semaphore = __commonJS({
         this._waiting = [];
       }
       lock(thunk) {
-        return new Promise((resolve9, reject) => {
-          this._waiting.push({ thunk, resolve: resolve9, reject });
+        return new Promise((resolve10, reject) => {
+          this._waiting.push({ thunk, resolve: resolve10, reject });
           this.runNext();
         });
       }
@@ -2924,9 +2924,9 @@ ${JSON.stringify(message, null, 4)}`);
           if (typeof cancellationStrategy.sender.enableCancellation === "function") {
             cancellationStrategy.sender.enableCancellation(requestMessage);
           }
-          return new Promise(async (resolve9, reject) => {
+          return new Promise(async (resolve10, reject) => {
             const resolveWithCleanup = (r2) => {
-              resolve9(r2);
+              resolve10(r2);
               cancellationStrategy.sender.cleanup(id);
               disposable?.dispose();
             };
@@ -8533,8 +8533,8 @@ var require_server = __commonJS({
         if (value instanceof Promise) {
           return value;
         } else if (Is2.thenable(value)) {
-          return new Promise((resolve9, reject) => {
-            value.then((resolved) => resolve9(resolved), (error) => reject(error));
+          return new Promise((resolve10, reject) => {
+            value.then((resolved) => resolve10(resolved), (error) => reject(error));
           });
         } else {
           return Promise.resolve(value);
@@ -8818,7 +8818,7 @@ var require_files = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FileSystem = void 0;
     exports2.uriToFilePath = uriToFilePath;
-    exports2.resolve = resolve9;
+    exports2.resolve = resolve10;
     exports2.resolveGlobalNodePath = resolveGlobalNodePath;
     exports2.resolveGlobalYarnPath = resolveGlobalYarnPath;
     exports2.resolveModulePath = resolveModulePath3;
@@ -8847,7 +8847,7 @@ var require_files = __commonJS({
     function isWindows() {
       return process.platform === "win32";
     }
-    function resolve9(moduleName, nodePath, cwd, tracer) {
+    function resolve10(moduleName, nodePath, cwd, tracer) {
       const nodePathKey = "NODE_PATH";
       const app = [
         "var p = process;",
@@ -8866,7 +8866,7 @@ var require_files = __commonJS({
         "}",
         "});"
       ].join("");
-      return new Promise((resolve10, reject) => {
+      return new Promise((resolve11, reject) => {
         const env = process.env;
         const newEnv = /* @__PURE__ */ Object.create(null);
         Object.keys(env).forEach((key) => newEnv[key] = env[key]);
@@ -8898,7 +8898,7 @@ var require_files = __commonJS({
             if (message2.c === "r") {
               cp.send({ c: "e" });
               if (message2.s) {
-                resolve10(message2.r);
+                resolve11(message2.r);
               } else {
                 reject(new Error(`Failed to resolve module: ${moduleName}`));
               }
@@ -9022,17 +9022,17 @@ var require_files = __commonJS({
         if (!path.isAbsolute(nodePath)) {
           nodePath = path.join(workspaceRoot, nodePath);
         }
-        return resolve9(moduleName, nodePath, nodePath, tracer).then((value) => {
+        return resolve10(moduleName, nodePath, nodePath, tracer).then((value) => {
           if (FileSystem.isParent(nodePath, value)) {
             return value;
           } else {
             return Promise.reject(new Error(`Failed to load ${moduleName} from node path location.`));
           }
         }).then(void 0, (_error) => {
-          return resolve9(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
+          return resolve10(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
         });
       } else {
-        return resolve9(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
+        return resolve10(moduleName, resolveGlobalNodePath(tracer), workspaceRoot, tracer);
       }
     }
   }
@@ -9115,10 +9115,10 @@ var require_ril = __commonJS({
         return api_1.Disposable.create(() => this.stream.off("end", listener));
       }
       write(data, encoding) {
-        return new Promise((resolve9, reject) => {
+        return new Promise((resolve10, reject) => {
           const callback = (error) => {
             if (error === void 0 || error === null) {
-              resolve9();
+              resolve10();
             } else {
               reject(error);
             }
@@ -9413,10 +9413,10 @@ var require_main = __commonJS({
     }
     function createClientPipeTransport(pipeName, encoding = "utf-8") {
       let connectResolve;
-      const connected = new Promise((resolve9, _reject) => {
-        connectResolve = resolve9;
+      const connected = new Promise((resolve10, _reject) => {
+        connectResolve = resolve10;
       });
-      return new Promise((resolve9, reject) => {
+      return new Promise((resolve10, reject) => {
         const server = (0, net_1.createServer)((socket) => {
           server.close();
           connectResolve([
@@ -9427,7 +9427,7 @@ var require_main = __commonJS({
         server.on("error", reject);
         server.listen(pipeName, () => {
           server.removeListener("error", reject);
-          resolve9({
+          resolve10({
             onConnected: () => {
               return connected;
             },
@@ -9447,10 +9447,10 @@ var require_main = __commonJS({
     }
     function createClientSocketTransport(port, encoding = "utf-8") {
       let connectResolve;
-      const connected = new Promise((resolve9, _reject) => {
-        connectResolve = resolve9;
+      const connected = new Promise((resolve10, _reject) => {
+        connectResolve = resolve10;
       });
-      return new Promise((resolve9, reject) => {
+      return new Promise((resolve10, reject) => {
         const server = (0, net_1.createServer)((socket) => {
           server.close();
           connectResolve([
@@ -9467,7 +9467,7 @@ var require_main = __commonJS({
             return;
           }
           const boundPort = address.port;
-          resolve9({
+          resolve10({
             port: () => boundPort,
             onConnected: () => {
               return connected;
@@ -14191,7 +14191,7 @@ var require_globals2 = __commonJS({
 // xaendar-project-typescript:typescript
 var require_typescript = __commonJS({
   "xaendar-project-typescript:typescript"(exports2, module2) {
-    var { realpathSync: realpathSync2, statSync: statSync9 } = require("fs");
+    var { realpathSync: realpathSync3, statSync: statSync9 } = require("fs");
     var { createRequire: createRequire2 } = require("module");
     var { join: join7, sep: sep2 } = require("path");
     var dir = process.env.XAENDAR_PROJECT_DIR || process.cwd();
@@ -14209,7 +14209,7 @@ var require_typescript = __commonJS({
     if (unreadable) {
       throw new Error("Xaendar: " + unreadable + " is no file, is empty or is larger than 10 MB: the TypeScript of the project cannot be looked for.");
     }
-    var isTrusted = (file) => !process.getuid || file.startsWith(realpathSync2(dir) + sep2) || [0, process.getuid()].includes(statSync9(file).uid);
+    var isTrusted = (file) => !process.getuid || file.startsWith(realpathSync3(dir) + sep2) || [0, process.getuid()].includes(statSync9(file).uid);
     var loadFrom = (findRequire) => {
       try {
         const require2 = findRequire();
@@ -14482,7 +14482,7 @@ function getWellformedEdit(textEdit) {
   return textEdit;
 }
 
-// ../packages/language-server/src/lib/server/server.ts
+// ../packages/language-server/src/lib/server/start-language-server.ts
 var import_node51 = __toESM(require_main3(), 1);
 
 // ../packages/common/src/utils/case/case.util.ts
@@ -29242,7 +29242,8 @@ function createExtensionResolver(compiler, projectDir, versionUrl2) {
   return (specifier, context, nextResolve) => {
     const found = find(specifier, context, nextResolve);
     const { url, format } = found;
-    if (compiler !== void 0 || !context.conditions.includes("import") || format === "commonjs" || !url.startsWith("file:") || url.includes("?")) {
+    const runningCompiler = compiler !== void 0 && (COMPILER_ENTRY.test(specifier) || !context.parentURL?.includes("?v="));
+    if (runningCompiler || !context.conditions.includes("import") || format === "commonjs" || !url.startsWith("file:") || url.includes("?")) {
       return found;
     }
     return { ...found, url: versionUrl2(url, (0, import_node_fs3.statSync)((0, import_node_url2.fileURLToPath)(url)).mtimeMs) };
@@ -32066,7 +32067,7 @@ function resolveUrls(fileName, urls) {
 }
 
 // ../packages/language-core/src/lib/component-diagnostics/component-diagnostics.ts
-var import_node_fs9 = require("fs");
+var import_node_fs10 = require("fs");
 var import_node_path10 = require("path");
 var typescript2 = __toESM(require_typescript(), 1);
 var import_typescript39 = __toESM(require_typescript(), 1);
@@ -33099,6 +33100,7 @@ function getSymbolKind(checker, symbol) {
 }
 
 // ../packages/language-core/src/lib/utils/xaendar-config/xaendar-config.utils.ts
+var import_node_fs9 = require("fs");
 var import_node_path8 = require("path");
 var import_typescript37 = __toESM(require_typescript(), 1);
 var MAX_CUSTOM_ELEMENTS = 1e3;
@@ -33133,7 +33135,12 @@ function readCompilerExtensions(fromDir) {
 function readTokens(fromDir) {
   const config = readConfig(fromDir);
   const tokens = config && listTokenFiles(config.config).known;
-  return tokens?.length ? { tokens, dir: config.dir, exclude: listBuildFolders(config.config) } : void 0;
+  if (!tokens?.length) {
+    return void 0;
+  }
+  const { dir } = config;
+  const roots = Object.values(config.config.libs ?? {}).flatMap((library) => typeof library?.root === "string" ? library.root : []);
+  return { tokens, dir, folders: roots.filter((root) => isFolderWithin((0, import_node_path8.resolve)(dir, root), dir)), exclude: listBuildFolders(config.config) };
 }
 function listTokenFiles({ tokens, libs }) {
   const published = /* @__PURE__ */ new Map();
@@ -33147,6 +33154,14 @@ function listTokenFiles({ tokens, libs }) {
 }
 function listBuildFolders({ ssr, libs }) {
   return [ssr, ...Object.values(libs ?? {})].flatMap((build) => typeof build?.outDir === "string" ? build.outDir : []);
+}
+function isFolderWithin(path, dir) {
+  try {
+    const inside = (0, import_node_path8.relative)((0, import_node_fs9.realpathSync)(dir), (0, import_node_fs9.realpathSync)(path));
+    return !(0, import_node_path8.isAbsolute)(inside) && !/^\.\.(?:[\\/]|$)/.test(inside);
+  } catch {
+    return false;
+  }
 }
 function isTokenList(tokens) {
   return Array.isArray(tokens) && tokens.every((item) => typeof item === "string");
@@ -33483,7 +33498,7 @@ function findMissingFiles(sourceFile) {
     for (let j = 0; j < options.length; j++) {
       const { name, literal } = options[j];
       const path = resolvePosixPath(componentDir, literal.text);
-      if (!(0, import_node_fs9.existsSync)(path)) {
+      if (!(0, import_node_fs10.existsSync)(path)) {
         diagnostics.push({ message: `Could not find ${name === "templateUrl" ? "template" : "style"} at ${path}`, span: toSpan(literal) });
       }
     }
@@ -34989,7 +35004,7 @@ function addToken(tokens, span, type, modifiers = []) {
 var import_typescript52 = __toESM(require_typescript(), 1);
 
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
-var import_node_fs16 = require("fs");
+var import_node_fs17 = require("fs");
 var import_promises2 = require("fs/promises");
 var import_node_os = require("os");
 var import_node_path27 = require("path");
@@ -34997,7 +35012,7 @@ var import_node_url4 = require("url");
 var import_node50 = __toESM(require_main3(), 1);
 
 // ../packages/language-server/src/lib/project-extensions/project-extensions.ts
-var import_node_fs10 = require("fs");
+var import_node_fs11 = require("fs");
 var import_node_module3 = __toESM(require("module"), 1);
 var import_node_path16 = require("path");
 var ProjectExtensions = class {
@@ -35115,7 +35130,7 @@ function findModulesHolders(projectDir) {
   let dir = projectDir;
   while (dir !== (0, import_node_path16.dirname)(dir)) {
     dir = (0, import_node_path16.dirname)(dir);
-    if ((0, import_node_fs10.existsSync)((0, import_node_path16.join)(dir, "node_modules"))) {
+    if ((0, import_node_fs11.existsSync)((0, import_node_path16.join)(dir, "node_modules"))) {
       holders.push(dir);
     }
   }
@@ -35281,7 +35296,7 @@ async function readTemplates(componentPath) {
 }
 
 // ../packages/design-tokens/src/models/design-token-project/design-token-project.model.ts
-var import_node_fs14 = require("fs");
+var import_node_fs15 = require("fs");
 var import_node_path23 = require("path");
 
 // ../packages/design-tokens/src/utils/copy-values/copy-values.utils.ts
@@ -35313,7 +35328,7 @@ function copyValues(value, copies = /* @__PURE__ */ new Map()) {
 }
 
 // ../packages/design-tokens/src/utils/project-files/project-files.utils.ts
-var import_node_fs11 = require("fs");
+var import_node_fs12 = require("fs");
 
 // ../packages/design-tokens/src/utils/path/path.utils.ts
 var import_node_path19 = require("path");
@@ -35325,7 +35340,7 @@ function resolvePosixPath2(...segments) {
 var STYLESHEET_EXTENSIONS = "css|scss|sass|less|pcss|postcss|sss|styl|stylus";
 var FILE = new RegExp(`(?<!\\.d|\\.spec|\\.test)\\.(?:${STYLESHEET_EXTENSIONS}|html|vue|svelte|astro|[cm]?[jt]sx?)$`);
 var STYLESHEET = new RegExp(`\\.(?:${STYLESHEET_EXTENSIONS})(?:$|\\?)`);
-var SKIPPED = /^(?:\.|(?:node_modules|dist|coverage)$)/;
+var SKIPPED = /^(?:\.|(?:node_modules|dist|coverage|storybook-static)$)/;
 var MAX_SIZE = 10 * 1024 * 1024;
 function isVariablesFile(path) {
   return FILE.test(path);
@@ -35335,11 +35350,11 @@ function isStylesheet(path) {
 }
 function readTextFile(path) {
   try {
-    const stats = (0, import_node_fs11.statSync)(path);
+    const stats = (0, import_node_fs12.statSync)(path);
     if (!stats.isFile() || stats.size > MAX_SIZE) {
       return void 0;
     }
-    return stats.size ? (0, import_node_fs11.readFileSync)(path, "utf-8") : "";
+    return stats.size ? (0, import_node_fs12.readFileSync)(path, "utf-8") : "";
   } catch {
     return void 0;
   }
@@ -35347,14 +35362,17 @@ function readTextFile(path) {
 function listProjectFiles(dir, exclude) {
   let entries;
   try {
-    entries = (0, import_node_fs11.readdirSync)(dir, { withFileTypes: true });
+    entries = (0, import_node_fs12.readdirSync)(dir, { withFileTypes: true });
   } catch {
     return [];
   }
   return entries.flatMap((entry) => {
     const path = resolvePosixPath2(dir, entry.name);
+    if (exclude.has(path)) {
+      return [];
+    }
     if (entry.isDirectory()) {
-      return SKIPPED.test(entry.name) || exclude.has(path) ? [] : listProjectFiles(path, exclude);
+      return SKIPPED.test(entry.name) ? [] : listProjectFiles(path, exclude);
     }
     return isVariablesFile(entry.name) ? [path] : [];
   });
@@ -35800,7 +35818,7 @@ function shift(variables, offset) {
 }
 
 // ../packages/design-tokens/src/utils/stylesheet-imports/stylesheet-imports.utils.ts
-var import_node_fs12 = require("fs");
+var import_node_fs13 = require("fs");
 var import_node_module4 = require("module");
 var import_node_path21 = require("path");
 var ENDINGS = ["", ".css", ".scss", ".sass", ".less", ".styl", "/_index.scss", "/index.scss", "/_index.sass", "/index.sass", "/index.styl"];
@@ -35816,8 +35834,8 @@ function resolveStylesheet(path, from) {
   if (beside || /^(?:[./]|$)/.test(name) || (0, import_node_module4.isBuiltin)(name)) {
     return beside;
   }
-  const { resolve: resolve9 } = (0, import_node_module4.createRequire)(from);
-  const folders = resolve9.paths(name).filter((folder) => (0, import_node_fs12.existsSync)(folder));
+  const { resolve: resolve10 } = (0, import_node_module4.createRequire)(from);
+  const folders = resolve10.paths(name).filter((folder) => (0, import_node_fs13.existsSync)(folder));
   const language = { ".scss": "sass", ".sass": "sass", ".less": "less" }[(0, import_node_path21.extname)(from)];
   const names = language ? [language, ...STYLE_NAMES.filter((other) => other !== language)] : STYLE_NAMES;
   for (const folder of folders) {
@@ -35827,7 +35845,7 @@ function resolveStylesheet(path, from) {
     }
   }
   try {
-    const found = canResolve(name, resolve9.paths(name)) && resolve9(name);
+    const found = canResolve(name, resolve10.paths(name)) && resolve10(name);
     if (found && isStylesheet(found)) {
       return resolvePosixPath2(found);
     }
@@ -35845,7 +35863,7 @@ function canResolve(name, folders) {
   const [, id] = PACKAGE.exec(name);
   return folders.every((folder) => ["..", id, name].every((path) => {
     const manifest = (0, import_node_path21.join)(folder, path, "package.json");
-    return !(0, import_node_fs12.existsSync)(manifest) || !!readTextFile(manifest);
+    return !(0, import_node_fs13.existsSync)(manifest) || !!readTextFile(manifest);
   }));
 }
 function findDeclaredStylesheet(folder, name, names) {
@@ -35899,18 +35917,18 @@ function findStylesheet(path) {
 }
 function isFile2(path) {
   try {
-    return !!(0, import_node_fs12.statSync)(path, { throwIfNoEntry: false })?.isFile();
+    return !!(0, import_node_fs13.statSync)(path, { throwIfNoEntry: false })?.isFile();
   } catch {
     return false;
   }
 }
 
 // ../packages/design-tokens/src/utils/token-files/token-files.utils.ts
-var import_node_fs13 = require("fs");
+var import_node_fs14 = require("fs");
 var import_node_path22 = require("path");
 function resolveTokenFile(token, dir) {
   const path = resolvePosixPath2(dir, token);
-  return (0, import_node_fs13.existsSync)(path) ? path : resolveStylesheet(token, (0, import_node_path22.join)(dir, "package.json"));
+  return (0, import_node_fs14.existsSync)(path) ? path : resolveStylesheet(token, (0, import_node_path22.join)(dir, "package.json"));
 }
 
 // ../packages/design-tokens/src/utils/similar-names/similar-names.utils.ts
@@ -36145,7 +36163,8 @@ var DesignTokenProject = class {
     this._options = _options;
     this._dir = resolvePosixPath2(_options.dir);
     this._folders = /* @__PURE__ */ new Set([this._dir, ...(_options.folders ?? []).map((folder) => resolvePosixPath2(this._dir, folder))]);
-    this._exclude = new Set(_options.exclude?.map((folder) => resolvePosixPath2(this._dir, folder)));
+    const builds = Array.from(this._folders, (folder) => resolvePosixPath2(folder, "build"));
+    this._exclude = new Set(builds.concat((_options.exclude ?? []).map((path) => resolvePosixPath2(this._dir, path))));
   }
   _options;
   /**
@@ -36157,7 +36176,7 @@ var DesignTokenProject = class {
    */
   _folders;
   /**
-   * The folders which are not read.
+   * The folders and the files which are not read.
    */
   _exclude;
   /**
@@ -36231,7 +36250,7 @@ var DesignTokenProject = class {
     }
     const file = resolvePosixPath2(path);
     this._files.delete(file);
-    if (isVariablesFile(file) && this._paths?.has(file) !== (0, import_node_fs14.existsSync)(file)) {
+    if (isVariablesFile(file) && this._paths?.has(file) !== (0, import_node_fs15.existsSync)(file)) {
       this._imports.clear();
       this._paths = void 0;
     }
@@ -36376,7 +36395,7 @@ function listPrefixes(prefixes) {
 }
 
 // ../packages/design-tokens/src/plugin/design-tokens.plugin.ts
-var import_node_fs15 = require("fs");
+var import_node_fs16 = require("fs");
 var import_node_path24 = require("path");
 var LIGHT_DARK = 1 << 20;
 
@@ -36994,7 +37013,7 @@ var Debouncer = class {
     this.cancel(key);
     this._timers.set(key, setTimeout(() => {
       this._timers.delete(key);
-      new Promise((resolve9) => resolve9(task())).catch(this._onError);
+      new Promise((resolve10) => resolve10(task())).catch(this._onError);
     }, this._delay));
   }
   /**
@@ -37964,7 +37983,7 @@ function toCurrentAnalysis(document, result) {
   return result?.analysis?.source === document.getText() ? result.analysis : void 0;
 }
 function holdsOwnCode(dir, uid) {
-  return ["package.json", XAENDAR_CONFIG_FILE, "node_modules"].every((name) => [0, uid].includes((0, import_node_fs16.lstatSync)((0, import_node_path27.join)(dir, name), { throwIfNoEntry: false })?.uid ?? uid));
+  return ["package.json", XAENDAR_CONFIG_FILE, "node_modules"].every((name) => [0, uid].includes((0, import_node_fs17.lstatSync)((0, import_node_path27.join)(dir, name), { throwIfNoEntry: false })?.uid ?? uid));
 }
 function isInside(folder, parent) {
   return normalizeFileName2(folder).replace(/\/?$/, "/").startsWith(normalizeFileName2(parent).replace(/\/?$/, "/"));
@@ -37982,5 +38001,10 @@ function isWantedKind(kind, only) {
   return !only?.length || only.some((wanted) => kind === wanted || kind.startsWith(`${wanted}.`));
 }
 
+// ../packages/language-server/src/lib/server/start-language-server.ts
+function startLanguageServer() {
+  new XaendarLanguageServer((0, import_node51.createConnection)(import_node51.ProposedFeatures.all), new import_node51.TextDocuments(TextDocument)).listen();
+}
+
 // ../packages/language-server/src/lib/server/server.ts
-new XaendarLanguageServer((0, import_node51.createConnection)(import_node51.ProposedFeatures.all), new import_node51.TextDocuments(TextDocument)).listen();
+startLanguageServer();
