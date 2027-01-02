@@ -68,6 +68,19 @@ describe('findTemplateMapping', () => {
     expect(findTemplateMapping(fineTable, { line: 1, character: 7 }, 30)?.original).toBe(foo);
   });
 
+  it('returns the narrowest mapping going on in the next line for what goes on there', () => {
+    const call = { start: 2, end: 30 };
+    const argument = { start: 4, end: 29 };
+    const split = new Map([[0, [
+      { columnStart: 0, columnEnd: 12, original: call, continues: true },
+      { columnStart: 5, columnEnd: 12, original: argument, continues: true },
+      { columnStart: 5, columnEnd: 6, original: first }
+    ]]]);
+
+    expect(findTemplateMapping(split, { line: 0, character: 5 }, 40)?.original).toBe(argument);
+    expect(findTemplateMapping(split, { line: 0, character: 5 }, 1)?.original).toBe(first);
+  });
+
   it('prefers, of two mappings covering as many columns, the one covering fewer characters of the template', () => {
     const access = { start: 4, end: 9 };
     const binding = { start: 0, end: 12 };
@@ -95,6 +108,10 @@ describe('toTemplateMessage', () => {
   it('writes the value of a narrowed signal as the call of the signal', () => {
     expect(toTemplateMessage('\'__if12_user.address\' and \'__await3_$ordini.città\' are possibly \'null\'.')).toBe('\'user().address\' and \'$ordini().città\' are possibly \'null\'.');
     expect(toTemplateMessage('\'item.__if12_user\', \'__if_user\' and \'"__if12_user"\'')).toBe('\'item.__if12_user\', \'__if_user\' and \'"__if12_user"\'');
+  });
+
+  it('writes the value of a signal an object holds, and of one an expression or a @switch reads, as its call', () => {
+    expect(toTemplateMessage('\'__if12_store·user\', \'__read_user.name\' and \'__switch3_shape\'')).toBe('\'store.user()\', \'user().name\' and \'shape()\'');
   });
 
   it('copies a string literal type as it is, the static value of an input', () => {

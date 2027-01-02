@@ -82,10 +82,28 @@ describe('typeCheckIf', () => {
       items!: import('@xaendar/core').InputSignal<string[]>;
       show!: (text: string) => void;
       isAddress!: (value: unknown) => value is { city: string };
+      store!: { user: import('@xaendar/core').InputSignal<{ name: string, save: () => void } | null>, shape: () => { kind: 'circle', radius: number } | { kind: 'square', side: number } };
+      maybe?: { user: () => { name: string } | null };
+      either!: { ok: true, value: () => number | null } | { ok: false };
+      alias = this.store.user;
     `;
     const check = async (template: string) => (await checkWith([], template, { members })).diagnostics.map(({ message, span }) => [message, span && template.slice(span.start, span.end)]);
 
     it.each([
+      ['of a service', '@if (store.user()) { @for (item of items(); track item) { { store.user().name } } <b (click)="store.user().save()"></b> }'],
+      ['of a service, in the @else of its negation', '@if (!store.user()) { a } @else if (index() === null) { { store.user().name } } @else { { store.user().name } }'],
+      ['of a service that may be missing', '@if (maybe && maybe.user()) { { maybe.user().name } }'],
+      ['of a service, in a conditional binding', '<p @if (store.user()) { title="{ store.user().name }" }></p>'],
+      ['of a field holding the one of a service', '@if (alias()) { { alias().name } }'],
+      ['of a variable of the template', '@let s = store; @if (s.user()) { { s.user().name } }'],
+      ['of one type of a union', '@if (either.ok && either.value()) { { either.value().toFixed() } }'],
+      ['the discriminant of a @switch of its own', '@switch (shape()?.kind) { @case (\'circle\') { { shape().radius } } @case (\'square\') { { shape().side } } }'],
+      ['the discriminant of a @switch of a service', '@switch (store.shape().kind) { @case (\'circle\') { { store.shape().radius } } @case (\'square\') { { store.shape().side } } @default never; }'],
+      ['the discriminant of a @switch in a tag', '<p @switch (store.shape().kind) { @case (\'circle\') { title="{ store.shape().radius }" } @default { title="{ store.shape().side }" } }></p>'],
+      ['the value of a @switch', '@switch (user()) { @case (null) { a } @default { { user().name } } }'],
+      ['one expression', '<p title="{ user() ? user().name : null }" class.a="{ store.user() && store.user().name }">{ !user() || user().name }{ store.user()\n ? store.user().name : 1 }</p>'],
+      ['the arguments of a listener', '<button (click)="show(user() ? user().name : \'\')"></button>'],
+      ['the iterable of a @for', '@for (tag of tags() ? tags() : []; track tag) { { tag.trim() } }'],
       ['in a @for', '@if (user()?.address) { @for (item of items(); track item) { <p>{ user().address.city + user()?.address.city + (user()).address.city }</p> } }'],
       ['after a @for', '@if (user()?.address) { @for (item of items(); track item) { { item } } { user().address.city } }'],
       ['in a listener in a @for', '@if (user()?.address) { @for (item of items(); track item) { <button (click)="show(user().address.city)"></button> } }'],

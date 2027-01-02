@@ -41,10 +41,10 @@ import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { castExpression } from '../../utils/cast/cast.utils';
 import { typeCheckExhaustiveDefault, typeCheckSwitchHeader } from '../../utils/exhaustive-switch/exhaustive-switch.utils';
 import { indentLines, line, mapped, mappedSegments, parenthesized, plain } from '../../utils/line-builder/line-builder.utils';
-import { mappedCaseValue, mappedCondition, mappedInterpolation, mappedRenderedValue } from '../../utils/mapped-expression/mapped-expression.utils';
+import { mappedCaseValue, mappedCondition, mappedInterpolation, mappedRenderedValue, narrowingOptions } from '../../utils/mapped-expression/mapped-expression.utils';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
-import { narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
+import { declareNarrowedSignals, narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
 import { toSingleLine } from '../../utils/single-line/single-line.utils';
 import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
 
@@ -1402,7 +1402,7 @@ function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckCo
   }
 
   const head = readHandlerHead(handler);
-  let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: 'root', preserveTypeScript: true, narrowedSignal: name => context.getNarrowedSignal(name) }, handlerSegments).expression;
+  let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, narrowingOptions(context), handlerSegments).expression;
   let shift = 0;
   let end = ')';
   if (resolved.startsWith('(') && resolved.endsWith(')')) {
@@ -1491,7 +1491,7 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
   for (let i = 0; i < parameters.length; i++) {
     const separator = i ? ', ' : '';
     const argumentSegments = new Array<LineMapping>();
-    const resolved = resolveExpression(parameters[i], eventContext, { resolver: 'root', preserveTypeScript: true, narrowedSignal: name => eventContext.getNarrowedSignal(name) }, argumentSegments).expression;
+    const resolved = resolveExpression(parameters[i], eventContext, narrowingOptions(eventContext), argumentSegments).expression;
     const cast = casts?.get(i);
     const argument = cast ? castExpression(parameters[i], resolved, argumentSegments, cast) : resolved;
     const column = call.length + separator.length;
@@ -1622,18 +1622,19 @@ function typeCheckBranch(branch: ConditionalBindingBranchNode, context: TypeChec
 function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bindings: BranchBindings): Line[] {
   const { branches } = node;
   const chainContext = new TypeCheckContext(context);
-  const lines = narrowSignals(branches.flatMap(({ condition }) => condition ?? []), `__if${node.span.start}`, context, chainContext);
+  narrowSignals(branches.flatMap(({ condition }) => condition ?? []), `__if${node.span.start}`, context, chainContext);
+  const contents = branches.map(branch => typeCheckBranch(branch, chainContext, bindings));
+  const lines = declareNarrowedSignals(chainContext);
 
   for (let i = 0; i < branches.length; i++) {
-    const branch = branches[i];
-    const { condition, span } = branch;
+    const { condition, span } = branches[i];
 
     lines.push(
       // Only the first branch opens the chain, only the `@else` one has no condition
       condition
         ? line(i ? 'else if (' : 'if (', mappedCondition(condition, chainContext, span), ') {')
         : plain('else {'),
-      ...typeCheckBranch(branch, chainContext, bindings),
+      ...contents[i],
       plain('}')
     );
   }
@@ -1643,7 +1644,8 @@ function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bind
 
 /**
  * Type-checks a `@switch` conditional binding as a real TypeScript `switch` statement, which validates
- * each `@case` value against the type of the expression and narrows the expression inside each branch.
+ * each `@case` value against the type of the expression and narrows the expression inside each branch, with the signals
+ * it calls (see `narrowSignals`).
  *
  * The `@case`s sharing a branch are emitted as stacked `case` labels sharing the same body. A `@switch` ending with
  * `@default never;` requires its cases to cover every value of the expression (see `typeCheckExhaustiveDefault`).
@@ -1655,14 +1657,16 @@ function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bind
  */
 function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckContext, bindings: BranchBindings): Line[] {
   const { branches, exhaustive, span } = node;
-  const lines = typeCheckSwitchHeader(node.expression, span, !!exhaustive, context);
+  const switchContext = new TypeCheckContext(context);
+  narrowSignals([node.expression], `__switch${span.start}`, context, switchContext, true);
+  const lines = new Array<Line>();
   for (let i = 0; i < branches.length; i++) {
     const branch = branches[i];
-    const labels = branch.condition?.map((condition, index) => line('case ', mappedCaseValue(condition, branch.conditionSpans[index], context), ':')) ?? [plain('default:')];
+    const labels = branch.condition?.map((condition, index) => line('case ', mappedCaseValue(condition, branch.conditionSpans[index], switchContext), ':')) ?? [plain('default:')];
 
     lines.push(...indentLines([
       ...labels,
-      ...typeCheckBranch(branch, context, bindings),
+      ...typeCheckBranch(branch, switchContext, bindings),
       ...indentLines([plain('break;')])
     ]));
   }
@@ -1671,9 +1675,12 @@ function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckConte
     lines.push(...indentLines(typeCheckExhaustiveDefault(span, exhaustive, context)));
   }
 
-  lines.push(plain('}'));
-
-  return lines;
+  return [
+    ...declareNarrowedSignals(switchContext),
+    ...typeCheckSwitchHeader(node.expression, span, !!exhaustive, switchContext),
+    ...lines,
+    plain('}')
+  ];
 }
 
 /**

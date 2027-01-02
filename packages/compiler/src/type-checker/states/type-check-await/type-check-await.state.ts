@@ -70,7 +70,7 @@ export function typeCheckAwait(node: AwaitNode, processNode: ProcessNode, contex
       const reference = writeReference(resource, context)!;
       const value = `__await${node.span.start}_${resource.text}`;
       lines.push(plain('// @ts-ignore'), plain(`const ${value} = ${reference}.hasValue() ? ${reference}() : undefined as never;`));
-      contentContext.addNarrowedSignal(resource.text, value);
+      contentContext.addNarrowedSignal(resource.text, { value, reads: 0, lines: [] });
     }
   }
 

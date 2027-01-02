@@ -1,3 +1,4 @@
+import { fromSignalConstant } from '../../../generator/utils/signal-path/signal-path.utils';
 import { Span } from '../../../types/span.type.js';
 import type { LineMapping } from '../../types/line-mapping.type.js';
 import type { TemplatePosition } from '../../types/template-position.type.js';
@@ -8,9 +9,10 @@ import { TypeCheckResult } from '../../types/type-checker-result.type.js';
  * (`'root.maybe' is possibly 'null'`): not after a name or a `.` (`item.root.x`, where `root` is a property). Or a string
  * literal type, written between double quotes with its escapes (`"see root.config"`, the static value of an input), which
  * {@link toTemplateMessage} copies as it is: matched first, the `root.` it holds is never matched alone. Or the constant
- * holding the value of a narrowed signal (`__if12_user`, see `narrowSignals`; `__await12_user` in an `@await`), capturing its name.
+ * holding the value of a narrowed signal (`__if12_user`, `__switch12_users·user`, see `narrowSignals`; `__read_user` in one expression, see `findRepeatedReads`;
+ * `__await12_user` in an `@await`), capturing its path.
  */
-const SHIM_NAME = /"(?:[^"\\]|\\.)*"?|(?<![.\\$\u200c-\u200d\p{ID_Continue}])(?:root\.(?=[\p{ID_Start}$_\\])|__(?:if|await)\d+_([$\u200c-\u200d\p{ID_Continue}]+))/gsu;
+const SHIM_NAME = /"(?:[^"\\]|\\.)*"?|(?<![.\\$\u200c-\u200d\p{ID_Continue}])(?:root\.(?=[\p{ID_Start}$_\\])|__(?:if\d+|switch\d+|await\d+|read)_([$\u200c-\u200d\p{ID_Continue}]+))/gsu;
 
 /**
  * Finds the narrowest mapping containing a {line, character} position in the generated shim (0-based, same
@@ -19,7 +21,7 @@ const SHIM_NAME = /"(?:[^"\\]|\\.)*"?|(?<![.\\$\u200c-\u200d\p{ID_Continue}])(?:
  *
  * Given the length of what starts at the position (a diagnostic), the narrowest mapping containing all of it is
  * preferred, if any: a diagnostic on `root.user()` falls on the mapping of the call, `user()`, rather than on the one of
- * `root.user`, which contains only its start. Of two mappings covering as many columns, the one covering fewer
+ * `root.user`, which contains only its start. A mapping going on in the next line contains what goes on with it. Of two mappings covering as many columns, the one covering fewer
  * characters of the template is the narrower (see {@link isNarrower}).
  *
  * @param table - The mapping table of the shim.
@@ -47,7 +49,7 @@ export function findTemplateMapping(table: TypeCheckResult['mappingTable'], posi
       narrowest = mapping;
     }
 
-    if (character + length <= mapping.columnEnd && (!covering || isNarrower(mapping, covering))) {
+    if ((character + length <= mapping.columnEnd || mapping.continues) && (!covering || isNarrower(mapping, covering))) {
       covering = mapping;
     }
   }
@@ -82,7 +84,7 @@ function isNarrower(mapping: LineMapping, current: LineMapping): boolean {
  * @returns The message, naming the members as the template does.
  */
 export function toTemplateMessage(message: string): string {
-  return message.replace(SHIM_NAME, (match, signal?: string) => match[0] === '"' ? match : signal ? `${signal}()` : '');
+  return message.replace(SHIM_NAME, (match, signal?: string) => match[0] === '"' ? match : signal ? `${fromSignalConstant(signal)}()` : '');
 }
 
 /**

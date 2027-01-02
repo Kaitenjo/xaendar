@@ -75,7 +75,7 @@ describe('TypeCheckContext', () => {
 
   it('returns the constant holding the value of a signal narrowed in this scope or in an ancestor one', () => {
     const parent = new TypeCheckContext();
-    parent.addNarrowedSignal('user', '__if0_user');
+    parent.addNarrowedSignal('user', { value: '__if0_user', reads: 0, lines: [] });
     const child = new TypeCheckContext(new TypeCheckContext(parent));
 
     expect(child.getNarrowedSignal('user')).toBe('__if0_user');
@@ -85,11 +85,34 @@ describe('TypeCheckContext', () => {
 
   it('tells that a signal is not narrowed where a closer scope declares a variable named like it', () => {
     const parent = new TypeCheckContext();
-    parent.addNarrowedSignal('user', '__if0_user');
+    parent.addNarrowedSignal('user', { value: '__if0_user', reads: 0, lines: [] });
+    parent.addNarrowedSignal('user.name', { value: '__if0_user·name', reads: 0, lines: [] });
     const loop = new TypeCheckContext(parent);
     loop.addUnresolvableIdentifier('user', 'signal');
 
     expect(new TypeCheckContext(loop).getNarrowedSignal('user')).toBeUndefined();
+    expect(new TypeCheckContext(loop).getNarrowedSignal('user.name')).toBeUndefined();
+    expect(parent.getNarrowedSignal('user.name')).toBe('__if0_user·name');
+  });
+
+  it('keeps in the outermost scope the calls of the variables of the template', () => {
+    const root = new TypeCheckContext();
+    const call = { name: 'row', span: { start: 0, end: 3 } };
+    new TypeCheckContext(root).recordVariableCall(call);
+    root.recordVariableCall(call);
+
+    expect(root.variableCalls).toEqual([call, call]);
+  });
+
+  it('forgets the optional constants of a signal read once', () => {
+    const context = new TypeCheckContext();
+    context.addNarrowedSignal('a', { value: '__if0_a', reads: 1, lines: [] });
+    context.addNarrowedSignal('b', { value: '__if0_b', reads: 1, optional: true, lines: [] });
+    context.addNarrowedSignal('c', { value: '__if0_c', reads: 1, optional: true, lines: [] });
+    new TypeCheckContext(context).getNarrowedSignal('c');
+
+    expect(context.takeNarrowedSignals().map(({ value }) => value)).toEqual(['__if0_a', '__if0_c']);
+    expect(context.getNarrowedSignal('b')).toBeUndefined();
   });
 
   it('defaults the event map to globalThis.HTMLElementEventMap', () => {

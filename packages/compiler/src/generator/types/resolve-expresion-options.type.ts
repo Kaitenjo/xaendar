@@ -14,11 +14,16 @@ export type ResolveExpressionOptions = {
    */
   preserveTypeScript?: boolean,
   /**
-   * Returns the constant holding the value of a signal an `@if` narrows, which a call of the signal without arguments
+   * Returns the constant holding the value of a signal an `@if` narrows, given the path it is called by (`users.user`), which a call of the signal without arguments
    * is read through, the call written before the access it starts: `(root.user(), __if12_user.address)`. Only the
    * type-check code narrows the signals.
    */
   narrowedSignal?: (name: string) => string | undefined,
+  /**
+   * Whether a signal several operands of a `? :`, a `&&`, a `||` or a `??` call is read through a constant, so that
+   * TypeScript narrows it in `user() ? user().name : ''`. Only the type-check code does.
+   */
+  narrowsRepeatedReads?: boolean,
   /**
    * Tells whether a node is the access a `switch` tells the types of its object apart by (`item().kind`): the calls of the
    * narrowed signals are written before its object (`(root.item(), __if12_item).kind`), TypeScript narrowing the object

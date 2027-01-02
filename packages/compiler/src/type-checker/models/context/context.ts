@@ -10,6 +10,7 @@ import type { SymbolImport } from '../../../types/symbol-import.type';
 import type { DirectiveArgumentCheck } from '../../types/directive-argument-check.type';
 import type { ElementEventMap } from '../../types/element-event-map.type';
 import type { EventCheck } from '../../types/event-check.type';
+import type { NarrowedSignal } from '../../types/narrowed-signal.type';
 import type { RenderedValue } from '../../types/rendered-value.type';
 import type { VariableCall } from '../../types/variable-call.type';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
@@ -53,7 +54,7 @@ export class TypeCheckContext extends CompilerContext {
    * Signals the conditions of an `@if` chain of this scope call, mapped to the constant holding their value (see
    * {@link addNarrowedSignal}).
    */
-  private readonly _narrowedSignals = new Map<string, string>();
+  private readonly _narrowedSignals = new Map<string, NarrowedSignal>();
   /**
    * The calls of the variables of the template its expressions make (see {@link recordVariableCall}): kept by the
    * outermost scope, for the whole template, `null` while there is none.
@@ -415,22 +416,49 @@ export class TypeCheckContext extends CompilerContext {
    * reads it through the constant (see `narrowedSignal` of `resolveExpression`), so that TypeScript narrows its value
    * in the conditions and in the branches of the chain, or in the content of the `@await`.
    *
-   * @param name - The name of the signal.
-   * @param value - The name of the constant holding its value.
+   * @param name - The path the signal is called by: its name, or the names up to it (`users.user`).
+   * @param signal - The constant holding its value.
    */
-  public addNarrowedSignal(name: string, value: string): void {
-    this._narrowedSignals.set(name, value);
+  public addNarrowedSignal(name: string, signal: NarrowedSignal): void {
+    this._narrowedSignals.set(name, signal);
+  }
+
+  /**
+   * Forgets the signals of this scope whose constant is not worth declaring (see `optional` of `NarrowedSignal`): they
+   * are read by calling them from then on.
+   *
+   * @returns The signals left, whose constants are to declare.
+   */
+  public takeNarrowedSignals(): NarrowedSignal[] {
+    for (const [name, { optional, reads }] of this._narrowedSignals) {
+      if (optional && reads < 2) {
+        this._narrowedSignals.delete(name);
+      }
+    }
+
+    return [...this._narrowedSignals.values()];
   }
 
   /**
    * Returns the constant holding the value of a signal an `@if` chain narrows (see {@link addNarrowedSignal}), looking
-   * in this scope first and then in the ancestor scopes: a variable of an inner scope named like the signal hides it.
+   * in this scope first and then in the ancestor scopes: a variable of an inner scope named like the signal, or like
+   * what holds it, hides it. Each call counts as a read of the signal.
    *
-   * @param name - The name of the signal.
+   * @param name - The path the signal is called by.
    * @returns The name of the constant, `undefined` if no enclosing `@if` chain narrows the signal.
    */
   public getNarrowedSignal(name: string): string | undefined {
-    return this.declaresIdentifier(name) ? undefined : this._narrowedSignals.get(name) ?? this.parent?.getNarrowedSignal(name);
+    if (this.declaresIdentifier(name.split('.', 1)[0])) {
+      return undefined;
+    }
+
+    const signal = this._narrowedSignals.get(name);
+    if (!signal) {
+      return this.parent?.getNarrowedSignal(name);
+    }
+
+    signal.reads++;
+    return signal.value;
   }
 
   /**

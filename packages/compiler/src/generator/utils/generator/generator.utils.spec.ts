@@ -4,7 +4,8 @@ import { validateExpression } from '../../../parser/utils/expression-validator/e
 import type { LineMapping } from '../../../type-checker/types/line-mapping.type';
 import type { ContextCache } from '../../../types/context-cache.type';
 import { GeneratorContext } from '../../context/context';
-import { fromStringLiteral, getBlockIdentifier, getElementIdentifier, getSignalCallee, getTextIdentifier, GLOBAL_IDENTIFIERS, isBrowserOnlyGlobal, resolveExpression, ROOT_NODE, toStringLiteral } from './generator.utils';
+import { fromStringLiteral, getBlockIdentifier, getElementIdentifier, getTextIdentifier, GLOBAL_IDENTIFIERS, isBrowserOnlyGlobal, resolveExpression, ROOT_NODE, toStringLiteral, writeSignalRead } from './generator.utils';
+import { getSignalPath } from '../signal-path/signal-path.utils';
 
 const cache = {} as ContextCache;
 
@@ -316,6 +317,37 @@ describe('resolveExpression', () => {
     expect(resolve(expression, new GeneratorContext(cache), { resolver: 'root', preserveTypeScript: true, narrowedSignal }).expression).toBe(expected);
   });
 
+  describe('narrowsRepeatedReads', () => {
+    const options = { resolver: 'root', preserveTypeScript: true, narrowsRepeatedReads: true };
+
+    it('reads a signal several operands call through a constant, in a function called in place', () => {
+      const segments = new Array<LineMapping>();
+      const { expression } = resolveExpression(validateExpression('f(user() ? user().name : 1)', 2).node, new GeneratorContext(cache), options, segments);
+
+      expect(expression).toBe([
+        'root.f((() => {',
+        '// @ts-ignore',
+        'const __read_user = root.user();',
+        'return ((root.user(), __read_user) ? (root.user(), __read_user.name) : 1);',
+        '})())'
+      ].join('\n'));
+      const mapped = segments.map(({ columnStart, columnEnd, original }) => [expression.slice(columnStart, columnEnd), original.start, original.end]);
+      expect(mapped).toContainEqual(['name', 20, 24]);
+      // The whole of it, where what TypeScript says of its value is reported
+      expect(mapped).toContainEqual([expression.slice('root.f('.length, -1), 4, 28]);
+    });
+
+    it('leaves as they are the signals an enclosing @if narrows, and the globals', () => {
+      const context = new GeneratorContext(cache);
+
+      expect(resolve('user() ? user().name : 1', context, { ...options, narrowedSignal: () => '__if0_user' }).expression).toBe('(root.user(), __if0_user) ? (root.user(), __if0_user.name) : 1');
+      expect(resolve('user() && count() ? user().name : count()', context, { ...options, narrowedSignal: name => name === 'user' ? '__if0_user' : undefined }).expression)
+        .toContain('return ((root.user(), __if0_user) && (root.count(), __read_count) ? (root.user(), __if0_user.name) : (root.count(), __read_count));');
+      expect(resolve('Date.now() ? Date.now() : 1', context, options).expression).toBe('Date.now() ? Date.now() : 1');
+      expect(resolve('user() ? user().name : 1', context).expression).toBe('this.user() ? this.user().name : 1');
+    });
+  });
+
   it('calls a global named like a narrowed signal', () => {
     expect(resolve('Date()', new GeneratorContext(cache), { narrowedSignal: () => '__if0_Date' })).toEqual({ expression: 'Date()' });
   });
@@ -359,15 +391,19 @@ describe('isBrowserOnlyGlobal', () => {
   });
 });
 
-describe('getSignalCallee', () => {
-  it('returns the identifier a call without arguments calls, nothing for any other node', () => {
-    const callee = (source: string) => getSignalCallee(validateExpression(source).node)?.text;
+describe('writeSignalRead', () => {
+  const read = (source: string, context = new GeneratorContext(cache)) => writeSignalRead(getSignalPath(validateExpression(source).node)!, context);
 
-    expect(callee('user()')).toBe('user');
-    expect(callee('user')).toBeUndefined();
-    expect(callee('user(1)')).toBeUndefined();
-    expect(callee('user?.()')).toBeUndefined();
-    expect(callee('store.user()')).toBeUndefined();
+  it('calls a signal of the component, or a variable of the template, as it is', () => {
+    const context = new GeneratorContext(cache);
+    context.addUnresolvableIdentifier('row');
+
+    expect(read('user()')).toBe('root.user()');
+    expect(read('row()', context)).toBe('row()');
+  });
+
+  it('reads the one of an object from the types of the object that have it', () => {
+    expect(read('store.users.current()')).toBe('(root.store.users as Extract<typeof root.store.users, { current?: unknown }>).current()');
   });
 });
 

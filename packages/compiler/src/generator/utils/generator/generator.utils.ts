@@ -14,6 +14,8 @@ import { getRuntimeExpression } from '../../../utils/runtime-expression/runtime-
 import type { EmittedNode } from '../../types/emitted-node.type';
 import type { IdentifierKind } from '../../types/identifier-kind.type';
 import { ResolveExpressionOptions } from '../../types/resolve-expresion-options.type';
+import type { SignalPath } from '../../types/signal-path.type';
+import { findRepeatedReads, getSignalPath, toSignalConstant } from '../signal-path/signal-path.utils';
 
 /**
  * The kinds of the nodes of an expression that may run code of the application (see {@link isPlainExpression}).
@@ -203,6 +205,13 @@ function segmentOf(text: string, span: Span | undefined, columnStart = 0): LineM
  */
 
 function emitNode(node: Node, parent: Node, generatorContext: CompilerContext, options: Required<ResolveExpressionOptions>): EmittedNode {
+  const repeated = options.narrowsRepeatedReads
+    ? findRepeatedReads(node).filter(({ head, text }) => needsResolution(head, head.parent, generatorContext, options) && !options.narrowedSignal(text))
+    : [];
+  if (repeated.length) {
+    return emitNarrowedReads(node, parent, repeated, generatorContext, options);
+  }
+
   const called = getCalledIdentifier(node);
   if (called && getKind(called.text, generatorContext) === 'variable') {
     options.variableCall(called);
@@ -212,12 +221,72 @@ function emitNode(node: Node, parent: Node, generatorContext: CompilerContext, o
     A signal an `@if` narrows is read through the constant holding its value, which TypeScript narrows: the call is kept
     before the access it starts, so that the features of the editor still find the signal (`(root.item(), __if12_item.name)`)
   */
-  const callee = getSignalCallee(node);
-  const narrowed = callee && needsResolution(callee, node, generatorContext, options) ? options.narrowedSignal(callee.text) : undefined;
+  const path = getSignalPath(node);
+  const narrowed = path && needsResolution(path.head, path.head.parent, generatorContext, options) ? options.narrowedSignal(path.text) : undefined;
   const resolved = emitResolvedNode(node, parent, generatorContext, options);
   const emitted = narrowed ? { ...resolved, expression: narrowed, segments: segmentOf(narrowed, getTemplateSpan(node)), narrowedCalls: [resolved] } : resolved;
   const { narrowedCalls } = emitted;
   return narrowedCalls && !continuesAccess(node, parent, options) ? prependCalls(emitted, narrowedCalls, getTemplateSpan(node)) : emitted;
+}
+
+/**
+ * Emits a node some operands of which call the same signals (see `findRepeatedReads`) inside a function called in place,
+ * which first reads each one into a constant:
+ *
+ * ```ts
+ * (() => {
+ * // @ts-ignore
+ * const __read_user = root.user();
+ * return ((root.user(), __read_user) ? (root.user(), __read_user.name) : '');
+ * })()
+ * ```
+ *
+ * TypeScript follows the flow through such a function: what is known around the expression holds in it. The errors of
+ * the call are told by the ones the operands keep, where what comes before them is known too (`users && users.user()`).
+ *
+ * @param node - The node.
+ * @param parent - The parent of the node.
+ * @param repeated - The signals.
+ * @param generatorContext - The active template scope context.
+ * @param options - The options of the resolution.
+ * @returns The emitted text, with its mappings.
+ */
+function emitNarrowedReads(node: Node, parent: Node, repeated: readonly SignalPath[], generatorContext: CompilerContext, options: Required<ResolveExpressionOptions>): EmittedNode {
+  const constants = new Map<string, string>();
+  let start = '(() => {\n';
+  for (let i = 0; i < repeated.length; i++) {
+    const { text } = repeated[i];
+    const name = toSignalConstant('__read', text);
+    constants.set(text, name);
+    start += `// @ts-ignore\nconst ${name} = ${writeSignalRead(repeated[i], generatorContext)};\n`;
+  }
+
+  start += 'return (';
+  const emitted = emitNode(node, parent, generatorContext, { ...options, narrowedSignal: name => constants.get(name) ?? options.narrowedSignal(name) });
+  const expression = `${start}${emitted.expression});\n})()`;
+  return { ...emitted, expression, segments: [...shiftSegments(emitted.segments, start.length), ...segmentOf(expression, getTemplateSpan(node))] };
+}
+
+/**
+ * Writes the call of a signal the type-check code keeps the value of in a constant, declared before anything is known of
+ * what holds the signal. Of an object whose type is a union, only the types with the member are read: after
+ * `item.kind === 'user' && item.user()`, `user` exists, and the value of a call TypeScript rejects would be `any`, whose
+ * members are not checked.
+ *
+ * @param path - The path of the signal.
+ * @param context - The scope the constant is declared in.
+ * @returns The call, `root.user()` or `(root.item as Extract<typeof root.item, { user?: unknown }>).user()`.
+ */
+export function writeSignalRead({ head, call }: SignalPath, context: CompilerContext): string {
+  const callee = call.expression;
+  const options: ResolveExpressionOptions = { resolver: 'root', preserveTypeScript: true };
+  if (callee === head || !isPropertyAccessExpression(callee)) {
+    return resolveExpression(call, context, options).expression;
+  }
+
+  const object = resolveExpression(callee.expression, context, options).expression;
+  const member = callee.name.text;
+  return `(${object} as Extract<typeof ${object}, { ${member}?: unknown }>).${member}()`;
 }
 
 /**
@@ -316,16 +385,6 @@ function prependCalls(emitted: EmittedNode, calls: readonly EmittedNode[], span:
   expression += `${emitted.expression})`;
   segments.push(...segmentOf(expression, span));
   return { ...emitted, expression, segments, narrowedCalls: undefined };
-}
-
-/**
- * Returns the identifier a call without arguments calls, as an expression reads a signal (`count()`).
- *
- * @param node - The node of the expression.
- * @returns The called identifier, `undefined` if the node is not such a call.
- */
-export function getSignalCallee(node: Node): Identifier | undefined {
-  return isCallExpression(node) && isIdentifier(node.expression) && !node.arguments.length && !node.questionDotToken ? node.expression : undefined;
 }
 
 /**
@@ -879,6 +938,7 @@ function mapDefaultOptions(options?: ResolveExpressionOptions): Required<Resolve
     resolver: options?.resolver ?? 'this',
     preserveTypeScript: options?.preserveTypeScript ?? false,
     narrowedSignal: options?.narrowedSignal ?? (() => undefined),
+    narrowsRepeatedReads: options?.narrowsRepeatedReads ?? false,
     browserGlobals: options?.browserGlobals ?? '',
     isDiscriminant: options?.isDiscriminant ?? (() => false),
     isCondition: options?.isCondition ?? (() => false),

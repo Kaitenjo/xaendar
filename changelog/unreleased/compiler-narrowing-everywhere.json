@@ -1,0 +1,10 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "language-core",
+    "build-tools"
+  ],
+  "en": "TypeScript narrows a signal wherever it is: `@if (users.user())` leaves out `null` from `users.user()` when the signal belongs to a service, to a variable of the template or to a field that takes the one of a service, as it did for the signals of the component. So do `@switch (shape().kind)`, whose cases know the type they match, and one expression, `{ user() ? user().name : '' }`, in the arguments of a listener too. Two things no longer compile: comparing a signal with two values at once, `{ status() === 'a' && status() === 'b' }`, which is never true, and calling twice, in an `@if`, in what it holds or in one expression, a method of an object typed `this is …`, unless its name starts with `is` or `has`: name it so.",
+  "it": "TypeScript restringe un signal ovunque si trovi: `@if (users.user())` toglie `null` da `users.user()` anche quando il signal è di un servizio, di una variabile del template o di un campo che riprende quello di un servizio, come già faceva per i signal del componente. Lo fanno anche `@switch (shape().kind)`, i cui case conoscono il tipo trovato, e una singola espressione, `{ user() ? user().name : '' }`, anche negli argomenti di un listener. Due cose non compilano più: confrontare un signal con due valori insieme, `{ status() === 'a' && status() === 'b' }`, che non è mai vero, e chiamare due volte, in un `@if`, in ciò che contiene o in una sola espressione, lo stesso metodo di un oggetto di tipo `this is …`, a meno che il suo nome inizi con `is` o `has`: chiamalo così."
+}

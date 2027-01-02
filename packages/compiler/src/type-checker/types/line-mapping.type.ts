@@ -16,4 +16,8 @@ export type LineMapping = {
    * Corresponding span in the original template source. 
    */
   original: Span;
+  /**
+   * Whether what is mapped goes on in the next line of the shim, where another mapping holds the rest of it.
+   */
+  continues?: boolean;
 }

@@ -1100,12 +1100,17 @@ describe('getTemplateDiagnostics narrowed signals', () => {
   beforeAll(() => {
     project.write('src/profile.ts', [
       'import { CustomElement, WebComponent } from \'@xaendar/core\';',
-      'import type { Signal } from \'@xaendar/reactivity\';',
+      'import { resource, type Signal } from \'@xaendar/reactivity\';',
       'type User = { name: string, address?: { city: string } };',
+      'class Menu { close(this: Menu, id: number): void { } }',
+      'class Session { token?: string; isOpen(): this is { token: string } { return true; } menu(): Menu | null { return null; } }',
       '@WebComponent({ selector: \'my-profile\', templateUrl: \'./profile.html\' })',
       'export class Profile extends CustomElement {',
       '  declare user: Signal<User | null>;',
       '  declare count: Signal<number | undefined>;',
+      '  readonly posts = resource(() => 1, async () => [{ title: \'a\' }]);',
+      '  store = { user: this.user, posts: this.posts };',
+      '  session = new Session();',
       '  rows = [{ label: \'a\' }, null];',
       '  take(user: Signal<User | null>): void { }',
       '  pick(name: string): void { }',
@@ -1121,6 +1126,43 @@ describe('getTemplateDiagnostics narrowed signals', () => {
     const analysis = await analyzeTemplate(project.path('src/profile.html'), source, new Map([[project.path('src/profile.ts'), ['Profile']]]));
     return getTemplateDiagnostics(analysis).map(({ span, message }) => [source.slice(span.start, span.end), message]);
   };
+
+  it('names the signal of a service as the template does, and reports a misspelt one where it is read', async () => {
+    const source = '@if (store.user() || count()) { { store.user().name } }\n{ store.user() ? store.user().nme : \'\' }\n{ store.usr() ? store.usr().name : pick(store.user() && store.user().name) }';
+
+    expect(await diagnoseProfile(source)).toEqual([
+      ['store.user()', '\'store.user()\' is possibly \'null\'.'],
+      ['nme', expect.stringContaining('Property \'nme\' does not exist on type \'User\'')],
+      ['usr', expect.stringContaining('Property \'usr\' does not exist')],
+      ['usr', expect.stringContaining('Property \'usr\' does not exist')],
+      ['store.user() && store.user().name', expect.stringContaining('Argument of type \'string | null\' is not assignable')]
+    ]);
+  });
+
+  it('keeps what a method typed `this is` tells of its object, called again, and calls the method of a narrowed signal on its value', async () => {
+    const source = [
+      '@if (session.isOpen()) { @if (session.isOpen()) { { session.token.length } } }',
+      '@if (session.isOpen() && count()) { { session.token.length } } @else if (session.isOpen()) { { session.token.length } }',
+      '{ session.isOpen() ? session.token.length : session.isOpen() }',
+      '@if (session.menu()) { <button (click)="session.menu().close(1)">x</button> }'
+    ].join('\n');
+
+    expect(await diagnoseProfile(source)).toEqual([]);
+  });
+
+  it('keeps what hasValue() tells of a resource, read after it in the same condition or expression', async () => {
+    const source = [
+      '@if (posts.hasValue() && posts().length) { { posts()[0].title } }',
+      '@if (store.posts.hasValue() && store.posts().length) { { store.posts()[0].title } }',
+      '{ store.posts.hasValue() && store.posts().length ? store.posts()[0].title : \'\' }',
+      '{ posts.hasValue() ? posts()[0].title + posts().length : \'\' }',
+      '@if (posts.hasValue()) { @if (posts.hasValue()) { { posts()[0].title } } }',
+      '@if (store.posts.error()) { } @else if (store.posts.hasValue()) { { store.posts().length } { store.posts()[0].title } }',
+      '@switch (posts.hasValue() ? posts().length : 0) { @case (1) { } }'
+    ].join('\n');
+
+    expect(await diagnoseProfile(source)).toEqual([]);
+  });
 
   it('leaves out null and undefined from a signal of the component in the branches of the @if calling it, keeping the signal where it is not called', async () => {
     const source = [

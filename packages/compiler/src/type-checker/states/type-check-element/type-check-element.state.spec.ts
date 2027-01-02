@@ -1409,6 +1409,17 @@ describe('typeCheckElement structural directives', () => {
       expect(selection.text).toBe('root.getSelection().empty();');
     });
 
+    it('calls the method of a signal an @if narrows on the constant holding its value, the signal read before the whole call', () => {
+      const template = '<div @if (menu()) { (click)="menu().close(kind)" }></div>';
+      const call = run(template).find(({ text }) => text.includes('close'))!;
+      const start = call.text.indexOf('(root.menu()');
+
+      expect(call.text.slice(start)).toMatch(/^\(root\.menu\(\), __if\d+_menu\.close\(root\.kind\)\);$/);
+      const method = call.text.indexOf('close');
+      expect(call.mappings).toContainEqual({ columnStart: method, columnEnd: method + 5, original: at(template, 'close') });
+      expect(call.mappings).toContainEqual({ columnStart: start, columnEnd: method + 5, original: at(template, 'menu().close') });
+    });
+
     it('reads on root a handler named like a reserved word, resolving its keys, mapping it, its head and each name read, not its receiver', () => {
       const template = '<div (click)="delete[kind]()"></div>';
       const [call] = run(template);

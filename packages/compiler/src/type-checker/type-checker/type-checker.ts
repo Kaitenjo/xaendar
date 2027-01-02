@@ -375,6 +375,10 @@ function splitMappings(table: Map<number, readonly LineMapping[]>, first: number
           columnEnd: to - start,
           original: verbatim ? { start: original.start + from - columnStart, end: original.start + to - columnStart } : original
         };
+        if (to < columnEnd) {
+          part.continues = true;
+        }
+
         const parts = table.get(first + j) as LineMapping[] | undefined;
         parts ? parts.push(part) : table.set(first + j, [part]);
       }

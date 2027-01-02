@@ -1,0 +1,5 @@
+@if (users.user()) {
+  <p>{ users.user().name }</p>
+}
+
+<p title="{ user() ? user().name : '' }">…</p>

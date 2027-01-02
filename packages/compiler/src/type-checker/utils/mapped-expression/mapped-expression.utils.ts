@@ -84,6 +84,17 @@ export function mappedRenderedValue(interpolation: InterpolationNode, context: T
 }
 
 /**
+ * The options resolving an expression so that TypeScript narrows its signals: read through the constants of an enclosing
+ * `@if`, `@switch` or `@await`, or through the ones of the expression itself when several of its operands call them.
+ *
+ * @param context - Current type-check scope.
+ * @returns The options.
+ */
+export function narrowingOptions(context: TypeCheckContext): ResolveExpressionOptions {
+  return { ...ROOT_OPTIONS, narrowedSignal: name => context.getNarrowedSignal(name), narrowsRepeatedReads: true };
+}
+
+/**
  * Resolves an expression of the template, reading the signals an enclosing `@if` narrows through the constants holding
  * their values, and collects the finer mappings of its parts, recording the calls of the variables of the template it
  * makes (see `TypeCheckContext.recordVariableCall`).
@@ -95,7 +106,7 @@ export function mappedRenderedValue(interpolation: InterpolationNode, context: T
  * @returns The resolved expression.
  */
 function resolveMappedExpression(expression: Expression, context: TypeCheckContext, options: ResolveExpressionOptions, segments: LineMapping[]): string {
-  return resolveExpression(expression, context, Object.assign({ narrowedSignal: (name: string) => context.getNarrowedSignal(name), variableCall: (callee: Identifier) => recordCall(context, callee) }, options), segments).expression;
+  return resolveExpression(expression, context, { ...narrowingOptions(context), variableCall: (callee: Identifier) => recordCall(context, callee), ...options }, segments).expression;
 }
 
 /**

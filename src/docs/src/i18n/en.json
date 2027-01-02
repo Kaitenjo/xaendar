@@ -4565,6 +4565,11 @@
           "example1": "A field inside a branch",
           "p2": "Type some notes, then add guests: the condition runs again at every click, but it stays true, and the field keeps its text. Go down to zero and back: the field is created again, empty. State that must survive belongs in signals, not in the elements of a branch."
         },
+        "narrowing": {
+          "title": "The value inside a branch",
+          "p1": "TypeScript narrows, in a branch, the signals the condition calls: inside <code>@if (user())</code> the value of <code>user()</code> is no longer <code>null</code>. It does not matter where the signal is, in the component, in a service or in a variable of the template; only one reached through another call, <code>session().user()</code>, needs a <code>@let</code> first, <code>@let current = session();</code>. The same holds in one expression, with <code>? :</code>, <code>&amp;&amp;</code> and <code>||</code>, and in a <a href=\"/en/templates/switch\"><code>@switch</code></a>.",
+          "p2": "It is the type-check that reads the signal once: in the page each call reads it, as written."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout2": {
@@ -4785,6 +4790,10 @@
           "p1": "When the value has a finite type, such as a union of strings or numbers, or an enum, <code>@default never;</code> in place of the <code>@default</code> block asks the build to check that the cases cover every value. It has no block and renders nothing: when no case matches, nothing is rendered, as in a <code>@switch</code> without <code>@default</code>.",
           "p2": "A value no case covers is an error, in the build and in the editor, reported on <code>@default never;</code> with the values left out. Without the <code>delivered</code> case, the same <code>@switch</code> fails the build:",
           "p3": "<code>@default never;</code> ends the <code>@switch</code>, and cannot be written together with a <code>@default</code> block. A value of a type no list of cases can cover, such as <code>string</code>, <code>number</code> or <code>any</code>, is always an error: keep a <code>@default</code> block there. It works the same way in a <code>@switch</code> among the bindings of a tag (see <a href=\"/en/templates/conditional-bindings\">Conditional bindings</a>)."
+        },
+        "narrowing": {
+          "title": "The type inside a case",
+          "p1": "When the value is the property telling the types of a union apart, each case knows the type it matched: <code>shape().radius</code> exists only in the case of the circle, also when the signal belongs to a service."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -6419,7 +6428,7 @@
         },
         "signals": {
           "title": "Declaring the signals of a package",
-          "p1": "The compiler has to know which members of a component are signals: <code>@if (user())</code> narrows one, and a binding reading one follows its changes. It knows the ones of <code>@xaendar/reactivity</code>, and the inputs, the models and the queries of <code>@xaendar/core</code>. A package whose functions return a signal, as <code>httpRequest()</code> of <code>@xaendar/http</code>, declares them in its <code>package.json</code>, with no code for Node to write:",
+          "p1": "The compiler has to know which members of a component are signals: a binding reading one follows its changes, and the <code>@if</code> and the <code>@switch</code> narrow its value in every case. It knows the ones of <code>@xaendar/reactivity</code>, and the inputs, the models and the queries of <code>@xaendar/core</code>. A package whose functions return a signal, as <code>httpRequest()</code> of <code>@xaendar/http</code>, declares them in its <code>package.json</code>, with no code for Node to write:",
           "p2": "<code>functions</code> are the exports whose call makes a signal of the member it initializes, <code>types</code> the ones that make a signal of a member declared with them. The project gets them by depending on the package: running no code, they need no listing in <code>compilerExtensions</code>. The field is about the main entry of the package: for another one, or when the package ships an extension anyway, the extension says the same with <code>signalModules: [{ module: '@acme/store/testing', functions: ['fakeStore'] }]</code>."
         },
         "consistency": {

@@ -154,6 +154,10 @@ describe('getTemplateExpressionCompletions', () => {
     expect(await cartCompletionsOf('<b (click)="store!.inner.ru|">x</b>')).toEqual(['run']);
     expect(await cartCompletionsOf('<b (click)="handlers[title].|">x</b>')).toEqual(['run']);
     expect(await cartCompletionsOf('<b (click)="find(1).|">x</b>')).toEqual(['save']);
+    // Also of a signal one expression reads twice, which the type-check reads through a constant
+    expect(await cartCompletionsOf('{ busy() ? busy() : find(1) && find(1).| }')).toEqual(['count', 'save']);
+    expect(await cartCompletionsOf('{ busy() ? bus| : 1 }')).toContain('busy');
+    expect((await cartCompletionsOf('{ busy() ? busy() : | }')).filter(name => name.startsWith('__'))).toEqual([]);
     expect(await cartCompletionsOf('<b (click)="find(1).sa|()">x</b>')).toEqual(['save']);
     expect(await cartCompletionsOf('<b (click)="find(tit|).save()">x</b>')).toContain('title');
     expect(await cartCompletionsOf('<b (click)="$event.|">x</b>')).toEqual(expect.arrayContaining(['preventDefault', 'target']));

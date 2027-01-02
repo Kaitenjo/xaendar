@@ -4565,6 +4565,11 @@
           "example1": "Un campo dentro un ramo",
           "p2": "Scrivi delle note, poi aggiungi ospiti: la condizione viene rieseguita a ogni click, ma resta vera, e il campo conserva il suo testo. Scendi a zero e torna su: il campo viene creato di nuovo, vuoto. Lo stato che deve sopravvivere va nei signal, non negli elementi di un ramo."
         },
+        "narrowing": {
+          "title": "Il valore dentro un ramo",
+          "p1": "Dentro un ramo TypeScript restringe i signal chiamati dalla condizione: in <code>@if (user())</code> il valore di <code>user()</code> non è più <code>null</code>. Non importa dove si trova il signal: nel componente, in un servizio o in una variabile del template; solo per quello raggiunto da un’altra chiamata, <code>session().user()</code>, serve prima un <code>@let</code>, <code>@let current = session();</code>. Lo stesso vale in una singola espressione, con <code>? :</code>, <code>&amp;&amp;</code> e <code>||</code>, e in uno <a href=\"/it/templates/switch\"><code>@switch</code></a>.",
+          "p2": "È il controllo dei tipi a leggere il signal una volta sola: nella pagina ogni chiamata lo legge, così com’è scritta."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout2": {
@@ -4785,6 +4790,10 @@
           "p1": "Quando il valore ha un tipo finito, come un’unione di stringhe o di numeri, o un enum, <code>@default never;</code> al posto del blocco <code>@default</code> chiede alla build di verificare che i case coprano ogni valore. Non ha blocco e non renderizza nulla: quando nessun case corrisponde non viene renderizzato nulla, come in uno <code>@switch</code> senza <code>@default</code>.",
           "p2": "Un valore che nessun case copre è un errore, nella build e nell’editor, segnalato su <code>@default never;</code> con i valori rimasti scoperti. Senza il case <code>delivered</code>, lo stesso <code>@switch</code> fa fallire la build:",
           "p3": "<code>@default never;</code> chiude lo <code>@switch</code>, e non si può scrivere insieme a un blocco <code>@default</code>. Un valore di un tipo che nessuna lista di case può coprire, come <code>string</code>, <code>number</code> o <code>any</code>, è sempre un errore: lì tieni un blocco <code>@default</code>. Funziona allo stesso modo in uno <code>@switch</code> tra i binding di un tag (vedi <a href=\"/it/templates/conditional-bindings\">Binding condizionali</a>)."
+        },
+        "narrowing": {
+          "title": "Il tipo dentro un case",
+          "p1": "Quando il valore è la proprietà che distingue i tipi di un’unione, ogni case conosce il tipo che ha trovato: <code>shape().radius</code> esiste solo nel case del cerchio, anche quando il signal è di un servizio."
         },
         "edgeCases": {
           "title": "Casi limite",
@@ -6419,7 +6428,7 @@
         },
         "signals": {
           "title": "Dichiarare i signal di un pacchetto",
-          "p1": "Il compilatore deve sapere quali membri di un componente sono signal: <code>@if (user())</code> ne restringe uno, e un binding che ne legge uno segue i suoi cambiamenti. Conosce quelli di <code>@xaendar/reactivity</code>, e gli input, i model e le query di <code>@xaendar/core</code>. Un pacchetto le cui funzioni restituiscono un signal, come <code>httpRequest()</code> di <code>@xaendar/http</code>, li dichiara nel suo <code>package.json</code>, senza codice per Node da scrivere:",
+          "p1": "Il compilatore deve sapere quali membri di un componente sono signal: un binding che ne legge uno segue i suoi cambiamenti, e <code>@if</code> e <code>@switch</code> ne restringono il valore in ogni caso. Conosce quelli di <code>@xaendar/reactivity</code>, e gli input, i model e le query di <code>@xaendar/core</code>. Un pacchetto le cui funzioni restituiscono un signal, come <code>httpRequest()</code> di <code>@xaendar/http</code>, li dichiara nel suo <code>package.json</code>, senza codice per Node da scrivere:",
           "p2": "<code>functions</code> sono gli export la cui chiamata rende un signal il membro che inizializza, <code>types</code> quelli che rendono un signal un membro dichiarato con loro. Al progetto basta dipendere dal pacchetto per averli: non eseguono codice, quindi non vanno elencati in <code>compilerExtensions</code>. Il campo riguarda l’entry principale del pacchetto: per un altro, o quando il pacchetto fornisce comunque un’estensione, l’estensione dice lo stesso con <code>signalModules: [{ module: '@acme/store/testing', functions: ['fakeStore'] }]</code>."
         },
         "consistency": {

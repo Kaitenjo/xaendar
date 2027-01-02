@@ -6,6 +6,7 @@ import { typeCheckExhaustiveDefault, typeCheckSwitchHeader } from '../../utils/e
 import { indentLines, line, plain } from '../../utils/line-builder/line-builder.utils';
 import { mappedCaseValue } from '../../utils/mapped-expression/mapped-expression.utils';
 import { typeCheckScope } from '../../utils/scope/scope.utils';
+import { declareNarrowedSignals, narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
 
 /**
  * Type-checks a `@switch` block using a real TypeScript `switch` statement.
@@ -28,6 +29,9 @@ import { typeCheckScope } from '../../utils/scope/scope.utils';
  * kept in a constant the cases narrow, and the `default` requires what is left to be `never` (see
  * `typeCheckExhaustiveDefault`).
  *
+ * The signals the expression calls and the cases read are read through constants (see `narrowSignals`), so that the cases
+ * narrow them too: the radius of a circle in `@switch (shape().kind) { @case ('circle') { { shape().radius } } }`.
+ *
  * @param node - The `@switch` to type-check.
  * @param processNode - Type-checks each node of the bodies.
  * @param context - Current type-check scope.
@@ -35,20 +39,22 @@ import { typeCheckScope } from '../../utils/scope/scope.utils';
  */
 export function typeCheckSwitch(node: SwitchNode, processNode: ProcessNode, context: TypeCheckContext): Line[] {
   const { children, exhaustive, span } = node;
-  const lines = typeCheckSwitchHeader(node.expression, span, !!exhaustive, context);
+  const switchContext = new TypeCheckContext(context);
+  narrowSignals([node.expression], `__switch${span.start}`, context, switchContext, true);
+  const lines = new Array<Line>();
   for (let i = 0; i < children.length; i++) {
     const caseNode = children[i];
     const conditions = caseNode.condition;
     if (conditions?.length) {
       for (let j = 0; j < conditions.length; j++) {
-        lines.push(line('  case ', mappedCaseValue(conditions[j], caseNode.conditionSpans[j], context), ':'));
+        lines.push(line('  case ', mappedCaseValue(conditions[j], caseNode.conditionSpans[j], switchContext), ':'));
       }
     } else {
       lines.push(plain('  default:'));
     }
 
     // Each case is a scope of its own: a block, when it declares element refs, so that the other cases can declare them too
-    const { declarations, lines: content } = typeCheckScope(caseNode.children, new TypeCheckContext(context), processNode);
+    const { declarations, lines: content } = typeCheckScope(caseNode.children, new TypeCheckContext(switchContext), processNode);
     const body = [...declarations, ...content, plain('break;')];
     lines.push(...indentLines(
       indentLines(declarations.length ? [plain('{'), ...indentLines(body), plain('}')] : body)
@@ -59,7 +65,10 @@ export function typeCheckSwitch(node: SwitchNode, processNode: ProcessNode, cont
     lines.push(...indentLines(typeCheckExhaustiveDefault(span, exhaustive, context)));
   }
 
-  lines.push(plain('}'));
-
-  return lines;
+  return [
+    ...declareNarrowedSignals(switchContext),
+    ...typeCheckSwitchHeader(node.expression, span, !!exhaustive, switchContext),
+    ...lines,
+    plain('}')
+  ];
 }

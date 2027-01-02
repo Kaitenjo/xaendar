@@ -1,5 +1,7 @@
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
+import type { ElseIfNode } from '../../../parser/types/nodes/else-if-node.type';
+import type { ElseNode } from '../../../parser/types/nodes/else-node.type';
 import { IfNode } from '../../../parser/types/nodes/if-node.type';
 import { TypeCheckContext } from '../../models/context/context';
 import type { Line } from '../../types/line.type';
@@ -7,7 +9,7 @@ import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { indentLines, line, plain } from '../../utils/line-builder/line-builder.utils';
 import { mappedCondition } from '../../utils/mapped-expression/mapped-expression.utils';
 import { typeCheckScope } from '../../utils/scope/scope.utils';
-import { narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
+import { declareNarrowedSignals, narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
 
 /**
  * Type-checks an `@if`/`@else if`/`@else` chain using real TypeScript
@@ -27,31 +29,25 @@ import { narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.uti
  */
 export function typeCheckIf(node: IfNode, processNode: ProcessNode, context: TypeCheckContext): Line[] {
   const chainContext = new TypeCheckContext(context);
-  const conditions = [node.conditionNode];
+  const branches: Array<IfNode | ElseIfNode | ElseNode> = [node];
   let alt = node.alternate;
-  while (alt?.type === ASTNodeType.ElseIf) {
-    conditions.push(alt.conditionNode);
-    alt = alt.alternate;
+  while (alt) {
+    branches.push(alt);
+    alt = alt.type === ASTNodeType.ElseIf ? alt.alternate : null;
   }
 
-  const lines = narrowSignals(conditions, `__if${node.span.start}`, context, chainContext);
-  lines.push(line('if (', mappedCondition(node.conditionNode, chainContext, node.span), ') {'));
-  lines.push(...indentLines(typeCheckBranch(node.children, processNode, chainContext)));
-  lines.push(plain('}'));
-
-  alt = node.alternate;
-  while (alt?.type === ASTNodeType.ElseIf) {
-    lines.push(line('else if (', mappedCondition(alt.conditionNode, chainContext, alt.span), ') {'));
-    lines.push(...indentLines(typeCheckBranch(alt.children, processNode, chainContext)));
-    lines.push(plain('}'));
-
-    alt = alt.alternate;
-  }
-
-  if (alt) {
-    lines.push(plain('else {'));
-    lines.push(...indentLines(typeCheckBranch(alt.children, processNode, chainContext)));
-    lines.push(plain('}'));
+  narrowSignals(branches.flatMap(branch => branch.type === ASTNodeType.Else ? [] : branch.conditionNode), `__if${node.span.start}`, context, chainContext);
+  const contents = branches.map(({ children }) => indentLines(typeCheckBranch(children, processNode, chainContext)));
+  const lines = declareNarrowedSignals(chainContext);
+  for (let i = 0; i < branches.length; i++) {
+    const branch = branches[i];
+    lines.push(
+      branch.type === ASTNodeType.Else
+        ? plain('else {')
+        : line(i ? 'else if (' : 'if (', mappedCondition(branch.conditionNode, chainContext, branch.span), ') {'),
+      ...contents[i],
+      plain('}')
+    );
   }
 
   return lines;
