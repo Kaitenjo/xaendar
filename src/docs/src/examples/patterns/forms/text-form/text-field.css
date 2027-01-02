@@ -1,0 +1,15 @@
+:host {
+  display: block;
+}
+
+input {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+
+p {
+  margin: 0.2rem 0 0;
+  color: #c2410c;
+  font-size: 0.85rem;
+}

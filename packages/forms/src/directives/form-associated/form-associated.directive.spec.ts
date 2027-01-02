@@ -408,4 +408,64 @@ describe('FormAssociatedDirective', () => {
     expect(element.control.internals).toBeNull();
     expect(element.control.errors()).toEqual([{ name: 'valueMissing', message: 'Required' }]);
   });
+
+  it('names the native field with the labels of the component, the ones rendered later too, and at each focus', async () => {
+    const labels = new Array<HTMLLabelElement>();
+    const { element } = createField(field => field.control.setValue(field.value), { ...fakeInternals(), labels } as unknown as ElementInternals);
+    const input = document.createElement('input');
+    element.shadowRoot!.append(input);
+    document.body.append(element);
+    labels.push(document.createElement('label'));
+    await new Promise(resolve => setTimeout(resolve));
+    expect(input.ariaLabelledByElements).toEqual(labels);
+
+    labels.push(document.createElement('label'));
+    input.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    expect(input.ariaLabelledByElements).toEqual(labels);
+  });
+
+  it('writes on the native field the name and the description given to its component, and follows them', async () => {
+    @WebComponent({ selector: 'x-associated-named', hostDirectives: [{ directive: FormAssociatedDirective, properties: ['aria-label', 'aria-description'] }], templateUrl: './x.html' })
+    class Named extends Field { }
+    _defineRender(Named, () => _scope(null, { size: 5, nodes: 5 } as never));
+    const element = document.createElement('x-associated-named') as Named & { 'aria-label': string, 'aria-description': string };
+    const input = document.createElement('input');
+    element.shadowRoot!.append(input);
+    element['aria-label'] = 'Search';
+    document.body.append(element);
+    const texts = () => [input.getAttribute('aria-label'), input.getAttribute('aria-description')];
+    expect(texts()).toEqual(['Search', null]);
+
+    element['aria-description'] = 'Type a word.';
+    await flush();
+    expect(texts()).toEqual(['Search', 'Type a word.']);
+
+    element['aria-label'] = '';
+    element['aria-description'] = '';
+    await flush();
+    expect(texts()).toEqual([null, null]);
+    expect(element.getAttributeNames()).toEqual([]);
+  });
+
+  it('marks the native field while the component has errors, its own or the custom ones', async () => {
+    const { element } = createField(field => {
+      field.control.setValue(field.value);
+      field.control.setValidators([value => value ? undefined : { valueMissing: 'Empty.' }]);
+    });
+    const input = document.createElement('input');
+    document.body.append(element);
+    element.control.setCustomErrors([{ name: 'taken', message: 'Taken.' }]);
+
+    // Rendered after the validity was written: marked with the focus
+    element.shadowRoot!.append(input);
+    input.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+
+    element.control.setCustomErrors([]);
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+    element.value.set('');
+    await flush();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
 });

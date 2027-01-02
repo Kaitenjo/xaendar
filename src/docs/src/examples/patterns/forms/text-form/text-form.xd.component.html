@@ -1,0 +1,15 @@
+@import { TextFieldComponent } from './text-field.xd.component.ts'
+@import { FormFieldDirective } from '@xaendar/forms'
+
+<form (submit)="submit($event)">
+  <label for="email">Email</label>
+  <ex-text-field #email @@formField(validators="{checks}") id="email" name="email" aria-description="{emailError()}" />
+  <ex-text-field name="message" aria-label="Message" />
+  <button>Invite</button>
+</form>
+@if (sent()) {
+  <p class="sent">
+    Sent:
+    <code>{ sent() }</code>
+  </p>
+}

@@ -1,0 +1,18 @@
+:host {
+  display: block;
+}
+
+form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 22rem;
+}
+
+button {
+  justify-self: start;
+}
+
+.sent {
+  margin: 0.6rem 0 0;
+  overflow-wrap: anywhere;
+}

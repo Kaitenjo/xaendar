@@ -1,7 +1,8 @@
-import { CustomDirective, Directive } from '@xaendar/core';
+import { CustomDirective, Directive, Property, type Aliased, type InputSignal } from '@xaendar/core';
 import type { ReadonlySignal } from '@xaendar/reactivity';
 import { computed, signal, untracked } from '@xaendar/reactivity';
 import { ComponentFieldTarget } from '../../models/component-field-target/component-field-target.model';
+import { FieldNaming } from '../../models/field-naming/field-naming.model';
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
 import type { FormValidator } from '../../types/form-validator.type';
@@ -21,7 +22,9 @@ import { findFocusable, findFormErrors, holdsElement, joinFormErrors, NO_FORM_ER
  * a native field has its `required` or `minlength`, and reads `disabled`. The field is not named `form`, which is the
  * property where a native field has its `<form>`. The states and the validators of the code using the component
  * (touched, dirty, the errors of a form) are `FormFieldDirective`'s, which that code applies, on the component as on a
- * native field. On the server there are no effects nor events: it gives the form nothing there.
+ * native field. The native field inside the component takes the name and the description of the component and its state
+ * not valid, for the assistive technologies, which read that one (see `FieldNaming`). On the server there are no
+ * effects nor events: it gives the form and the field nothing there.
  *
  * @example
  * ```ts
@@ -42,6 +45,19 @@ import { findFocusable, findFormErrors, holdsElement, joinFormErrors, NO_FORM_ER
   selector: 'formAssociated'
 })
 export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
+  /**
+   * The name of the field for the screen readers, written as `aria-label` on the native field inside the component: an
+   * input the component exposes (`properties: ['aria-label', 'aria-description']`), or reads to show the text. It wins over
+   * the `<label>` of the page, as in HTML; an `aria-label` the template of the component writes on the field wins over it.
+   */
+  @Property<Aliased<InputSignal<string>, 'aria-label'>>('', { alias: 'aria-label' })
+  public accessor ariaLabel!: Aliased<InputSignal<string>, 'aria-label'>;
+  /**
+   * What the screen readers read after the name, as the error of the field: written as `aria-description`, as
+   * {@link ariaLabel} is.
+   */
+  @Property<Aliased<InputSignal<string>, 'aria-description'>>('', { alias: 'aria-description' })
+  public accessor ariaDescription!: Aliased<InputSignal<string>, 'aria-description'>;
   /**
    * Whether the form, a `<fieldset disabled>` holding the element or its own `disabled` attribute disables it, as
    * `formDisabledCallback` says: the template of the component binds it (`disabled="{control.disabled()}"`).
@@ -139,6 +155,27 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * Hears the `invalid` of the element (see `_giveAnchor`), added as `_onEdit` is.
    */
   private readonly _onInvalid = (): void => this._giveAnchor();
+  /**
+   * Gives the native field inside the component its name, its description and its state not valid.
+   */
+  private readonly _naming = new FieldNaming();
+  /**
+   * Whether the labels of the page are read: from the task after the first render on. While the page is being rendered
+   * each change of it makes the browser search the labels again, for each field.
+   */
+  private _readsLabels = false;
+  /**
+   * Gives the native field its name, its description and its state again: the labels of the page may have changed, and
+   * the field may have been rendered after the validity was written. Called in a task after the first render, and at the
+   * `focusin` of the element, added as `_onEdit` is.
+   *
+   * N.B. Deliberate: read at the first render and at each focus, instead of observing the page: a `<label>` rendered
+   * later names the field before it is read.
+   */
+  private readonly _name = (): void => untracked(() => {
+    this._readsLabels = true;
+    this._describe(this._errors(), this._findAnchor());
+  });
 
   /**
    * The `ElementInternals` of the element, attached once by the directive: the object of the browser itself, for what
@@ -191,7 +228,10 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
     this.element.addEventListener('input', this._onEdit, true);
     this.element.addEventListener('change', this._onEdit, true);
     this.element.addEventListener('invalid', this._onInvalid);
+    this.element.addEventListener('focusin', this._name);
     this.effect(() => this._update());
+    // In a task: a `<label>` written after the component does not exist yet
+    setTimeout(this._name);
   }
 
   /**
@@ -289,7 +329,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   public setCustomErrors(errors: readonly FormError[]): void {
     this._customErrors = errors;
     // Called from the effect of FormFieldDirective, which must not follow the own errors nor the anchor through it
-    untracked(() => this._writeValidity(this._errors(), this._findAnchor()));
+    untracked(() => this._validate(this._errors()));
   }
 
   /**
@@ -376,7 +416,41 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
     this._writeValue(source, value);
     const errors = this.willValidate() ? this._found() : NO_FORM_ERRORS;
     this._errors.set(errors);
-    this._writeValidity(errors, this._findAnchor());
+    this._validate(errors);
+  }
+
+  /**
+   * Gives the validity of the component to the form, and to the native field inside it with its name and its description,
+   * whose inputs the effect calling it follows.
+   *
+   * @param own - The errors of the validators of the component.
+   */
+  private _validate(own: readonly FormError[]): void {
+    const anchor = this._findAnchor();
+    this._writeValidity(own, anchor);
+    this._describe(own, anchor);
+  }
+
+  /**
+   * Gives the native field inside the component its name, its description and its state not valid.
+   *
+   * @param own - The errors of the validators of the component.
+   * @param anchor - The anchor the component gives, if any.
+   */
+  private _describe(own: readonly FormError[], anchor: HTMLElement | undefined): void {
+    const { internals } = this;
+    const labels = this._readsLabels && internals?.labels || [];
+    this._naming.update(this.element, internals, anchor, this.ariaLabel(), this.ariaDescription(), labels as ArrayLike<Element>, this._isInvalid(own));
+  }
+
+  /**
+   * Tells whether the component has errors, its own or the ones given to {@link setCustomErrors}.
+   *
+   * @param own - The errors of the validators of the component.
+   * @returns `true` when it has any.
+   */
+  private _isInvalid(own: readonly FormError[]): boolean {
+    return own.length + this._customErrors.length > 0;
   }
 
   /**
@@ -410,7 +484,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   private _giveAnchor(): void {
     const { element } = this;
     const own = untracked(this._errors);
-    if (!own.length && !this._customErrors.length || element.shadowRoot?.delegatesFocus || element.hasAttribute('tabindex') || untracked(() => this._findAnchor())) {
+    if (!this._isInvalid(own) || element.shadowRoot?.delegatesFocus || element.hasAttribute('tabindex') || untracked(() => this._findAnchor())) {
       return;
     }
 

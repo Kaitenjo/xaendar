@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "forms"
+  ],
+  "en": "The native field inside a component with `FormAssociatedDirective` is now read by screen readers with the `<label>` the page writes for the component, and as invalid while the component has errors. The directive also has two inputs the component can expose, `aria-label` and `aria-description` (`properties: ['aria-label', 'aria-description']`), written on that field and not on the component. What the component writes on its field itself is kept.",
+  "it": "Il campo nativo dentro un componente con `FormAssociatedDirective` ora è letto dagli screen reader con la `<label>` che la pagina scrive per il componente, e come non valido finché il componente ha errori. La direttiva ha anche due input che il componente può esporre, `aria-label` e `aria-description` (`properties: ['aria-label', 'aria-description']`), scritti su quel campo e non sul componente. Ciò che il componente scrive da sé sul suo campo resta."
+}
