@@ -257,7 +257,7 @@ export function isSameRadioGroup(first: HTMLInputElement, second: HTMLInputEleme
  * @param radio - A radio of the group.
  * @returns The `value` of the radio chosen, `null` when none is.
  */
-function readRadioValue(radio: HTMLInputElement): string | null {
+export function readRadioValue(radio: HTMLInputElement): string | null {
   if (radio.checked) {
     return radio.value;
   }

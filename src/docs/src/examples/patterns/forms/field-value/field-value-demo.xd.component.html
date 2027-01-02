@@ -1,0 +1,47 @@
+@import { FieldValueDirective } from '@xaendar/forms'
+
+<form>
+  <label>
+    Attribute
+    <input type="text" value="{name()}" />
+  </label>
+  <label>
+    Directive
+    <input @@fieldValue([(value)]="name") type="text" />
+  </label>
+  <label>
+    People
+    <input @@fieldValue([(valueAsNumber)]="people") type="number" min="1" />
+  </label>
+  <label>
+    Room
+    <select @@fieldValue([(value)]="room")>
+      <option value="small">Small</option>
+      <option value="large">Large</option>
+    </select>
+  </label>
+  <label>
+    Extras
+    <select @@fieldValue([(values)]="extras") multiple size="2">
+      <option value="wifi">Wi-Fi</option>
+      <option value="parking">Parking</option>
+    </select>
+  </label>
+  <label class="inline">
+    <input @@fieldValue([(value)]="meal") type="radio" name="meal" value="lunch" />
+    Lunch
+  </label>
+  <label class="inline">
+    <input @@fieldValue([(value)]="meal") type="radio" name="meal" value="dinner" />
+    Dinner
+  </label>
+  <label class="inline">
+    <input @@fieldValue([(checked)]="newsletter") type="checkbox" />
+    Newsletter
+  </label>
+  <div class="controls">
+    <button type="button" (click)="fill()">Fill from the code</button>
+    <button type="reset">Reset</button>
+  </div>
+</form>
+<code>{ values() }</code>

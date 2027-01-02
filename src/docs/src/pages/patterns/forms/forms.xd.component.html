@@ -1,7 +1,7 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { FORM_HARNESS_SPEC } from './forms.snippets.ts'
-@import { BindValueDemoComponent } from '../../../examples/patterns/forms/bind-value/bind-value-demo.xd.component.ts'
+@import { FieldValueDemoComponent } from '../../../examples/patterns/forms/field-value/field-value-demo.xd.component.ts'
 @import { RatingFormComponent } from '../../../examples/patterns/forms/rating-form/rating-form.xd.component.ts'
 @import { SignupFormComponent } from '../../../examples/patterns/forms/signup-form/signup-form.xd.component.ts'
 @import { TextFormComponent } from '../../../examples/patterns/forms/text-form/text-form.xd.component.ts'
@@ -32,14 +32,19 @@
   { t(i18n.translations(), 'pages.patterns.forms.writingTheFields.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p1") />
-<docs-example name="patterns/forms/bind-value"
+<docs-example name="patterns/forms/field-value"
   heading="{i18n.translations().pages.patterns.forms.writingTheFields.example1}">
-  <ex-bind-value-demo />
+  <ex-field-value-demo />
 </docs-example>
 <p @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p2") />
-<p>
-  { t(i18n.translations(), 'pages.patterns.forms.writingTheFields.p3') }
-</p>
+<ul>
+  <li @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p2Li1") />
+  <li @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p2Li2") />
+  <li @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p2Li3") />
+  <li @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p2Li4") />
+</ul>
+<p @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p3") />
+<p @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p4") />
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.forms.formAssociated.title') }
@@ -140,9 +145,7 @@
         <td>
           { t(i18n.translations(), 'pages.patterns.forms.summary.td7') }
         </td>
-        <td>
-          { t(i18n.translations(), 'pages.patterns.forms.summary.td8') }
-        </td>
+        <td @@htmlTranslation(key="pages.patterns.forms.summary.td8") />
       </tr>
       <tr>
         <td>

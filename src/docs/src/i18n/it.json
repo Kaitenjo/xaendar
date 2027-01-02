@@ -1037,7 +1037,7 @@
           "title": "Casi limite",
           "callout1": {
             "heading": "Cosa accetta un two-way binding",
-            "p1": "Il valore indica un signal scrivibile: le graffe, una chiamata o qualsiasi altra espressione fanno fallire la build. L’elemento è un componente importato nel template, oppure il binding sta tra le parentesi di una direttiva, e la classe dichiara sia l’input sia il suo evento di cambiamento. Un elemento nativo, o un custom element di un’altra libreria, non ha model: ascolta i suoi eventi, come in <a href=\"/it/patterns/forms\">Form</a>."
+            "p1": "Il valore indica un signal scrivibile: le graffe, una chiamata o qualsiasi altra espressione fanno fallire la build. L’elemento è un componente importato nel template, oppure il binding sta tra le parentesi di una direttiva, e la classe dichiara sia l’input sia il suo evento di cambiamento. Un elemento nativo, o un custom element di un’altra libreria, non ha model: ascolta i suoi eventi o, per un campo nativo, applica <code>@@fieldValue</code>, come in <a href=\"/it/patterns/forms\">Form</a>."
           },
           "callout2": {
             "heading": "Il padre non può rifiutare il valore di un model",
@@ -2642,7 +2642,7 @@
       },
       "whatXaendarDoesNot": {
         "title": "Cosa Xaendar non fa",
-        "p1": "Xaendar è volutamente piccolo. Non ci sono pipe, e la dependency injection, il router, il client HTTP e i form sono pacchetti a sé, <a href=\"/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/it/patterns/router\"><code>@xaendar/router</code></a>, <a href=\"/it/reference/api/http/httpRequest\"><code>@xaendar/http</code></a> e <a href=\"/it/patterns/forms\"><code>@xaendar/forms</code></a>: lo stato condiviso vive in semplici moduli di signal, o in servizi che un elemento dà alla parte della pagina sotto di lui; la formattazione nei metodi, e i campi nativi si leggono con gli eventi, perché il two-way binding, <code>[(value)]</code>, lega i model dei componenti e delle direttive. La pagina <a href=\"/it/reference/coming-from-angular\">Arrivando da Angular</a> mappa ogni concetto di Angular sul suo equivalente in Xaendar, e la sezione <a href=\"/it/patterns/forms\">Pattern</a> mostra il modo idiomatico di colmare le differenze."
+        "p1": "Xaendar è volutamente piccolo. Non ci sono pipe, e la dependency injection, il router, il client HTTP e i form sono pacchetti a sé, <a href=\"/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/it/patterns/router\"><code>@xaendar/router</code></a>, <a href=\"/it/reference/api/http/httpRequest\"><code>@xaendar/http</code></a> e <a href=\"/it/patterns/forms\"><code>@xaendar/forms</code></a>: lo stato condiviso vive in semplici moduli di signal, o in servizi che un elemento dà alla parte della pagina sotto di lui; la formattazione nei metodi, e i campi nativi si leggono con gli eventi, o seguono un signal con <code>@@fieldValue</code> di <code>@xaendar/forms</code>, perché il two-way binding, <code>[(value)]</code>, lega i model dei componenti e delle direttive. La pagina <a href=\"/it/reference/coming-from-angular\">Arrivando da Angular</a> mappa ogni concetto di Angular sul suo equivalente in Xaendar, e la sezione <a href=\"/it/patterns/forms\">Pattern</a> mostra il modo idiomatico di colmare le differenze."
       }
     },
     "patterns": {
@@ -2738,7 +2738,7 @@
       "forms": {
         "eyebrow": "Pattern",
         "title": "Form",
-        "lead": "Un form è un <code>&lt;form&gt;</code> nativo. Per uno piccolo bastano gli elementi semplici: i loro eventi scrivono signal, e dei computed li validano. <code>@xaendar/forms</code> dà a ogni campo gli stati, i validatori e gli errori dei form di Angular, e fa di un componente un campo del form. Il two-way binding, <code>[(value)]</code>, lega i model dei componenti, non i campi nativi: quando è lo stato a guidarli, è una direttiva a riscriverne i valori.",
+        "lead": "Un form è un <code>&lt;form&gt;</code> nativo. Per uno piccolo bastano gli elementi semplici: i loro eventi scrivono signal, e dei computed li validano. <code>@xaendar/forms</code> dà a ogni campo gli stati, i validatori e gli errori dei form di Angular, e fa di un componente un campo del form. Il two-way binding, <code>[(value)]</code>, lega i model dei componenti e delle direttive: su un campo nativo è <code>@@fieldValue</code> a tenere il campo e un signal sullo stesso valore.",
         "readingTheFields": {
           "title": "Leggere i campi",
           "example1": "Un form di registrazione",
@@ -2747,10 +2747,15 @@
         },
         "writingTheFields": {
           "title": "Scrivere i campi",
-          "p1": "Leggere basta finché è solo l’utente a cambiare i campi. Quando li cambia anche lo stato, con un reset, un valore predefinito o una formattazione, legare <code>value</code> non basta.",
-          "example1": "L’attributo value e la proprietà value",
-          "p2": "Scrivi nel primo campo, poi premi <strong>Reset</strong>: il signal si svuota, il campo no. Un binding imposta l’<em>attributo</em> <code>value</code>, che un campo usa solo come valore iniziale: dopo che l’utente ha scritto, il campo mostra la sua <em>proprietà</em> <code>value</code> e ignora l’attributo. Il secondo campo usa <code>exBindValue</code>, una direttiva che scrive la proprietà in un effect, e segue il signal in entrambe le direzioni. La stessa direttiva guida la select. Accanto a <code>@@formField</code>, descritta più avanti, in qualunque ordine, i validatori controllano anche il valore che scrive.",
-          "p3": "La direttiva salta la scrittura quando il campo contiene già il valore: riscriverlo mentre l’utente digita sposterebbe il cursore alla fine."
+          "p1": "Leggere basta finché è solo l’utente a cambiare i campi. Quando li cambia anche lo stato, con un reset, un valore predefinito o dei dati che arrivano, legare <code>value</code> non basta: <code>@@fieldValue</code> di <code>@xaendar/forms</code> (<code>xd add forms</code>) tiene un campo e un signal sullo stesso valore, chiunque lo scriva, senza un metodo per ogni campo.",
+          "example1": "Un solo valore per un campo e il suo signal",
+          "p2": "Scrivi nel primo campo, poi premi <strong>Fill from the code</strong>: il signal cambia, il campo no. Un binding imposta l’<em>attributo</em> <code>value</code>, come in HTML, che un campo usa solo come valore iniziale: dopo che l’utente ha scritto, il campo mostra la sua <em>proprietà</em> <code>value</code>. Gli altri campi seguono i loro signal in entrambe le direzioni. Il nome del model è la proprietà del DOM con cui si legge il campo, così la build rifiuta un signal di un altro tipo:",
+          "p3": "Un model che il campo non ha, come <code>[(checked)]</code> su un testo, è un errore in sviluppo. <code>type=\"file\"</code> è rifiutato, perché il browser lascia scegliere i file solo all’utente. I listener di <code>(input)</code> e <code>(change)</code> nel template trovano il valore nuovo nel signal, e possono correggere il campo, o scrivere il signal. Un numero scritto a metà resta com’è, e il cursore non si sposta. Il reset del form ridà a ogni signal il valore che aveva quando il suo campo è stato renderizzato.",
+          "p2Li1": "<code>[(value)]</code>, un testo: <code>&lt;input&gt;</code>, <code>&lt;textarea&gt;</code>, l’option scelta in una <code>&lt;select&gt;</code> e il radio scelto nel suo gruppo, con la direttiva e lo stesso signal su ognuno (<code>null</code> non ne sceglie nessuno); un signal di alcuni testi soltanto, <code>signal&lt;'small' | 'large'&gt;</code>, va bene;",
+          "p2Li2": "<code>[(valueAsNumber)]</code>, un numero, o <code>null</code> finché il campo non ne contiene uno: <code>type=\"number\"</code> e <code>type=\"range\"</code>; su una data o un’ora è il numero di millisecondi che dà il DOM, e <code>[(value)]</code> il suo testo;",
+          "p2Li3": "<code>[(checked)]</code>, un booleano: <code>type=\"checkbox\"</code>;",
+          "p2Li4": "<code>[(values)]</code>, l’array dei valori scelti: <code>&lt;select multiple&gt;</code>, per cui il DOM non ha una proprietà simile.",
+          "p4": "Da sola non dà al campo né stati né errori: quelli sono di <code>@@formField</code>, descritta più avanti, che va sullo stesso campo, in qualunque ordine, e controlla anche il valore che scrive il codice. I suoi validatori possono leggere il signal di un altro campo, per esempio per confrontare due password. Sul server il valore è nell’HTML di un <code>&lt;input&gt;</code> e di una <code>&lt;textarea&gt;</code>; una <code>&lt;select&gt;</code> mostra la prima option finché non si idrata, a meno che le option scrivano anche <code>selected=\"{ room() === 'large' }\"</code>, e fino ad allora una data legata con <code>[(valueAsNumber)]</code> è vuota. Ciò che l’utente cambia prima dell’idratazione arriva nel signal."
         },
         "formAssociated": {
           "title": "I campi con @xaendar/forms",
@@ -2788,12 +2793,12 @@
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
-            "heading": "Una select riceve le option dopo le sue direttive",
-            "body": "Una direttiva custom parte prima che i figli del suo elemento vengano renderizzati, come mostrato in <a href=\"/it/directives/custom\">Direttive custom</a>. In <code>onInit</code> una select non ha ancora le option, quindi un valore scritto lì va perso e resta selezionata la prima option. <code>exBindValue</code> avvia il suo effect un microtask dopo, quando le option esistono."
+            "heading": "Le option di una select possono arrivare dopo",
+            "body": "<code>@@fieldValue</code> sceglie l’option appena viene renderizzata, in un <code>@if</code> o con dei dati che arrivano, e tiene il valore del signal finché nessuna option lo ha: la select non ne mostra nessuna scelta. Una direttiva tua parte prima che i figli del suo elemento vengano renderizzati, come mostrato in <a href=\"/it/directives/custom\">Direttive custom</a>: nel suo <code>onInit</code> una select non ha ancora le option, e un valore scritto lì va perso."
           },
           "callout2": {
             "heading": "Checkbox",
-            "p1": "<code>checked</code> è un attributo booleano: legato a un booleano, viene aggiunto per <code>true</code> e rimosso per <code>false</code>. Ma, come <code>value</code>, è solo lo stato iniziale: una volta che l’utente clicca la casella, l’attributo non la cambia più."
+            "p1": "<code>checked</code> è un attributo booleano: legato a un booleano, viene aggiunto per <code>true</code> e rimosso per <code>false</code>. Ma, come <code>value</code>, è solo lo stato iniziale: una volta che l’utente clicca la casella, l’attributo non la cambia più: lo fa <code>@@fieldValue([(checked)]=\"done\")</code>."
           }
         },
         "summary": {
@@ -2806,8 +2811,8 @@
           "td4": "Un <code>computed</code> sui campi, o <code>@@formField</code> con i suoi validatori, che dà anche gli stati di ogni campo",
           "td5": "Inviare",
           "td6": "<code>(submit)</code> con <code>preventDefault()</code>",
-          "td7": "Scrivere un campo",
-          "td8": "Una direttiva che imposta la proprietà in un effect",
+          "td7": "Tenere un campo e un signal sullo stesso valore",
+          "td8": "<code>@@fieldValue</code>, con il model del campo: <code>[(value)]</code>, <code>[(valueAsNumber)]</code>, <code>[(checked)]</code>, <code>[(values)]</code>",
           "td9": "Testare un campo e il suo form",
           "td10": "<code>formFieldHarness</code>, <code>formHarness</code> di <code>@xaendar/forms/testing</code>",
           "td11": "Fare di un componente un campo",
@@ -3223,7 +3228,7 @@
           "td20": "<code>@let</code>, chiamata anche variabile di template, un valore letto come <code>nome</code>, come in Angular, tenuto aggiornato con ciò che legge: vedi <a href=\"/it/templates/let\">@let</a>",
           "td21": "Lo stesso prefisso, senza parentesi quadre: <code>class.x=\"{ condizione }\"</code>, con il valore tra graffe, fusa classe per classe con le direttive e il componente come in Angular. Non esiste <code>[class]</code> legato a un oggetto: <code>class=\"{`a ${b()}`}\"</code> lega la stringa, e <code>@@class</code> di <code>@xaendar/directives</code> accetta un oggetto, vedi <a href=\"/it/directives/class\">Classi</a>, e <a href=\"/it/templates/binding\">Binding</a>.",
           "td22": "<code>@Model</code> e <code>@Model.required</code> su un accessor tipizzato <code>ModelSignal</code>: <code>set</code> e <code>update</code> inviano l’evento di cambiamento, <code>valueChange</code>",
-          "td23": "La stessa sintassi, <code>[(value)]=\"signal\"</code>, con il signal indicato senza chiamata, su componenti e direttive. I campi nativi non hanno model: vedi <a href=\"/it/patterns/forms\">Form</a>.",
+          "td23": "La stessa sintassi, <code>[(value)]=\"signal\"</code>, con il signal indicato senza chiamata, su componenti e direttive. Su un campo nativo, <code>@@fieldValue([(value)]=\"signal\")</code> di <code>@xaendar/forms</code>: vedi <a href=\"/it/patterns/forms\">Form</a>.",
           "td24": "Gli stessi eventi di tasto: il tasto dopo l’evento, <code>(keyup.escape)</code>, i modificatori <code>alt</code>, <code>control</code>, <code>meta</code> e <code>shift</code> prima di esso, che devono corrispondere esattamente, e <code>code</code> per <code>event.code</code>; anche in <code>@HostListener('document:keydown.escape')</code>. Un <code>keydown</code> preso dal metodo di input, come quello dell’Invio che conferma una parola in giapponese, non li chiama mai. Vedi <a href=\"/it/templates/events\">Gestione degli eventi</a>.",
           "td25": "Lo stesso prefisso, senza parentesi quadre: <code>attr.title=\"{ hint() }\"</code> scrive l’attributo, mai l’input con lo stesso nome. <code>null</code> non esprime un’opinione, e l’attributo viene fuso con gli host binding delle direttive e del componente, vincendo il template. Vedi <a href=\"/it/templates/binding\">Binding</a>.",
           "td26": "<code>writableComputed</code>, <code>fromObservable</code>, <code>debounced</code>: vedi <a href=\"/it/signals/utilities\">Osservare, attendere, convertire</a>"
@@ -3235,7 +3240,7 @@
           "li4": "<strong>I template sono rigorosi.</strong> I listener chiamano un solo metodo, le espressioni non possono assegnare né creare oggetti, e alcuni caratteri vanno trattati con l’escape. Vedi <a href=\"/it/reference/template-syntax\">il prontuario</a>.",
           "callout1": {
             "heading": "Non disponibile",
-            "body": "<code>[(ngModel)]</code> sui campi nativi, e un oggetto che contiene lo stato di un form intero, come un <code>FormGroup</code>: <a href=\"/it/patterns/forms\">Form</a> mostra come coprire i casi comuni. I form, la dependency injection, il router e il client HTTP stanno in pacchetti a sé, <a href=\"/it/patterns/forms\"><code>@xaendar/forms</code></a>, <a href=\"/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/it/patterns/router\"><code>@xaendar/router</code></a> e <a href=\"/it/reference/api/http/httpRequest\"><code>@xaendar/http</code></a>."
+            "body": "Un oggetto che contiene lo stato di un form intero, come un <code>FormGroup</code>: <a href=\"/it/patterns/forms\">Form</a> mostra come coprire i casi comuni. I form, la dependency injection, il router e il client HTTP stanno in pacchetti a sé, <a href=\"/it/patterns/forms\"><code>@xaendar/forms</code></a>, <a href=\"/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/it/patterns/router\"><code>@xaendar/router</code></a> e <a href=\"/it/reference/api/http/httpRequest\"><code>@xaendar/http</code></a>."
           }
         }
       },
@@ -3671,7 +3676,7 @@
           "title": "Cosa non esiste",
           "th1": "Assente",
           "th2": "Al suo posto",
-          "td1": "<code>prop=\"{ … }\"</code> e un listener; una direttiva che scrive la proprietà. <code>[(x)]</code> lega solo i model dei componenti e delle direttive",
+          "td1": "<code>@@fieldValue([(value)]=\"name\")</code> di <code>@xaendar/forms</code> su un campo nativo. <code>[(x)]</code> lega solo i model dei componenti e delle direttive",
           "td2": "Chiama <code>preventDefault()</code> o <code>stopPropagation()</code> su <code>$event</code> nel metodo. Gli eventi di tasto, come <code>(keydown.enter)</code>, sono gli unici modificatori",
           "td3": "Ogni attributo con il suo nome, <code>disabled=\"{ disabled() }\"</code>",
           "td4": "Pipe",
@@ -4246,7 +4251,7 @@
           "example1": "Un booleano legato a un attributo",
           "p1": "Un attributo booleano conta per la sua presenza, non per il suo valore, e un binding scrive un booleano in questo modo: <code>true</code> aggiunge l’attributo vuoto, <code>false</code> lo rimuove. Il primo pulsante è disabilitato solo finché è bloccato, come il secondo, che usa un <a href=\"/it/templates/conditional-bindings\">binding condizionale</a>. Un attributo <code>aria-*</code>, o uno enumerato che accetta <code>false</code> (<code>draggable</code>, <code>spellcheck</code>, <code>contenteditable</code>), riceve invece il testo: <code>aria-pressed</code> vale <code>\"true\"</code> o <code>\"false\"</code>. Un valore statico è una stringa: <code>disabled=\"false\"</code> disabilita comunque.",
           "example2": "L’attributo value e la proprietà value",
-          "p2": "Scrivi in entrambi i campi, poi resetta. Un binding imposta l’attributo <code>value</code>, che è solo il valore iniziale del campo: dopo che l’utente ha scritto, il campo mostra la sua proprietà <code>value</code>, e il primo campo non si svuota. Il secondo campo imposta la proprietà da un effect. Il pattern <a href=\"/it/patterns/forms\">Form</a> lo racchiude in una direttiva. Il <code>muted</code> di un <code>&lt;video&gt;</code> o di un <code>&lt;audio&gt;</code> è anch’esso uno stato iniziale: toglie l’audio all’elemento quando viene creato, e un binding che cambia dopo lascia l’audio com’è. Per toglierlo e rimetterlo, imposta <code>element.muted</code> nel codice.",
+          "p2": "Scrivi in entrambi i campi, poi resetta. Un binding imposta l’attributo <code>value</code>, che è solo il valore iniziale del campo: dopo che l’utente ha scritto, il campo mostra la sua proprietà <code>value</code>, e il primo campo non si svuota. Il secondo campo imposta la proprietà da un effect. <code>@@fieldValue</code>, in <a href=\"/it/patterns/forms\">Form</a>, lo fa per ogni tipo di campo. Il <code>muted</code> di un <code>&lt;video&gt;</code> o di un <code>&lt;audio&gt;</code> è anch’esso uno stato iniziale: toglie l’audio all’elemento quando viene creato, e un binding che cambia dopo lascia l’audio com’è. Per toglierlo e rimetterlo, imposta <code>element.muted</code> nel codice.",
           "callout1": {
             "heading": "Testo intorno a un’espressione",
             "p1": "Le graffe contano solo quando contengono l’intero valore: un valore che mescola testo e graffe è statico, e le graffe finiscono nell’attributo, mentre uno che inizia con un’espressione contiene solo quella, e del testo dopo di essa è un errore. Per unire testo e valori lega un template literal."
@@ -5664,7 +5669,7 @@
           },
           "fields": {
             "title": "Campi modificati prima degli script",
-            "p1": "Un campo che l’utente compila prima che arrivino gli script mantiene il suo valore: un template scrive <code>value</code> e <code>checked</code> come attributi, che impostano solo il valore iniziale, e solo dove differiscono. Una direttiva che scrive la proprietà <code>value</code> salta la prima scrittura quando il <code>value</code> del campo differisce dal suo <code>defaultValue</code>: l’utente l’ha cambiato. Anche un <code>&lt;details&gt;</code> o un <code>&lt;dialog&gt;</code> che l’utente ha aperto o chiuso resta così, qualunque cosa dica il suo <code>open</code>: il template lo scrive dal cambio successivo, e un <code>(toggle)</code> dice al componente che cosa ha fatto l’utente."
+            "p1": "Un campo che l’utente compila prima che arrivino gli script mantiene il suo valore: un template scrive <code>value</code> e <code>checked</code> come attributi, che impostano solo il valore iniziale, e solo dove differiscono. Una direttiva che scrive la proprietà <code>value</code> salta la prima scrittura quando il <code>value</code> del campo differisce dal suo <code>defaultValue</code>: l’utente l’ha cambiato. <code>@@fieldValue</code> di <a href=\"/it/patterns/forms\"><code>@xaendar/forms</code></a> dà al signal quello che l’utente ha scritto. Anche un <code>&lt;details&gt;</code> o un <code>&lt;dialog&gt;</code> che l’utente ha aperto o chiuso resta così, qualunque cosa dica il suo <code>open</code>: il template lo scrive dal cambio successivo, e un <code>(toggle)</code> dice al componente che cosa ha fatto l’utente."
           },
           "eventReplay": {
             "title": "Eventi prima dell’hydration",
@@ -7239,7 +7244,7 @@
     },
     "[TypeChecker] [(value)] binds a model of a component or of a directive: <input> is not a component imported in the template.": {
       "cause": "Un two-way binding su un elemento nativo, o su un custom element di un’altra libreria: nessuno dei due dichiara model.",
-      "fix": "Ascolta l’evento dell’elemento e scrivi il signal nell’event handler, come in Form; per un componente, importalo nel template."
+      "fix": "Su un input, una select o una textarea lega il model di @@fieldValue di @xaendar/forms: @@fieldValue([(value)]=\"name\"); su un altro elemento, ascolta il suo evento e scrivi il signal nell’event handler. Per un componente, importalo nel template."
     },
     "[TypeChecker] [(value)] binds the input \"value\" and its event \"valueChange\", which QuantityLabelComponent does not both declare: declare a model with @Model, or an input and an event with these names.": {
       "cause": "Il componente o la direttiva non dichiara l’input, o il suo evento di cambiamento.",

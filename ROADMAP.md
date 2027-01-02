@@ -23,8 +23,9 @@ registries, customized built-ins), signals (TC39 polyfill, `writableComputed`, `
 template language (`@if`, `@for` with `track`, `@switch`, `@let`, `@await`, `@defer`, `@try`, reusable templates,
 `@import lazy`) and its extensions, DI (`@xaendar/di`), the router (`@xaendar/router`, `@@routerLink`, `@@prefetch`),
 HTTP (`@xaendar/http`: `httpRequest()`, `HttpClient` with interceptors), forms (`FormAssociatedDirective`,
-`FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`, `@@virtualRows`, `openDialog`,
-`@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@typeahead`, `@@focusTrap`),
+`FormFieldDirective`, `FieldValueDirective`, validators), directives (`@@animation`, `@@sharedElement`,
+`@@virtualRows`, `openDialog`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`,
+`@@typeahead`, `@@focusTrap`),
 internationalization (`@xaendar/i18n`), offline applications (`@xaendar/pwa`), design tokens (`@xaendar/design-tokens`),
 SSR with hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components),
 prerendering, the Vite plugin, whose dev server reloads the page when a component changes, `buildLibrary` (with JSX/Vue

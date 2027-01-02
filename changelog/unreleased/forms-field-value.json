@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "forms"
+  ],
+  "en": "`@@fieldValue` keeps a native field and a signal on the same value, whoever writes it, with no method for each field: `<input @@fieldValue([(value)]=\"name\") />`, `[(valueAsNumber)]` for a number (`null` while the field holds none), `[(checked)]` for a checkbox, `[(values)]` for a `<select multiple>`; a `<select>`, a `<textarea>` and the radios of a group take `[(value)]`. The build refuses a signal of another type, the caret does not move, options arriving later are chosen, the reset of the form gives each signal its first value back, and what the user writes before the hydration goes into the signal. It works alone or beside `@@formField`; `value=\"{ name() }\"` still writes the attribute alone.",
+  "it": "`@@fieldValue` tiene un campo nativo e un signal sullo stesso valore, chiunque lo scriva, senza un metodo per ogni campo: `<input @@fieldValue([(value)]=\"name\") />`, `[(valueAsNumber)]` per un numero (`null` finché il campo non ne contiene uno), `[(checked)]` per una checkbox, `[(values)]` per una `<select multiple>`; una `<select>`, una `<textarea>` e i radio di un gruppo prendono `[(value)]`. La build rifiuta un signal di un altro tipo, il cursore non si sposta, le option che arrivano dopo vengono scelte, il reset del form ridà a ogni signal il primo valore, e ciò che l'utente scrive prima dell'idratazione arriva nel signal. Funziona da sola o accanto a `@@formField`; `value=\"{ name() }\"` continua a scrivere solo l'attributo."
+}

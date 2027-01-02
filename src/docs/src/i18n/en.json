@@ -1037,7 +1037,7 @@
           "title": "Edge cases",
           "callout1": {
             "heading": "What a two-way binding accepts",
-            "p1": "The value names a writable signal: braces, a call or any other expression fail the build. The element is a component imported in the template, or the binding goes between the parentheses of a directive, and the class declares both the input and its event of change. A native element, or a custom element of another library, has no model: listen to its events, as in <a href=\"/en/patterns/forms\">Forms</a>."
+            "p1": "The value names a writable signal: braces, a call or any other expression fail the build. The element is a component imported in the template, or the binding goes between the parentheses of a directive, and the class declares both the input and its event of change. A native element, or a custom element of another library, has no model: listen to its events or, for a native field, apply <code>@@fieldValue</code>, as in <a href=\"/en/patterns/forms\">Forms</a>."
           },
           "callout2": {
             "heading": "The parent cannot refuse the value of a model",
@@ -2642,7 +2642,7 @@
       },
       "whatXaendarDoesNot": {
         "title": "What Xaendar does not do",
-        "p1": "Xaendar is deliberately small. There are no pipes, and dependency injection, the router, the HTTP client and the forms are packages of their own, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a>, <a href=\"/en/reference/api/http/httpRequest\"><code>@xaendar/http</code></a> and <a href=\"/en/patterns/forms\"><code>@xaendar/forms</code></a>: shared state lives in plain modules of signals, or in services an element gives to the part of the page below it; formatting lives in methods, and native fields are read with events, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives. The <a href=\"/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
+        "p1": "Xaendar is deliberately small. There are no pipes, and dependency injection, the router, the HTTP client and the forms are packages of their own, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a>, <a href=\"/en/reference/api/http/httpRequest\"><code>@xaendar/http</code></a> and <a href=\"/en/patterns/forms\"><code>@xaendar/forms</code></a>: shared state lives in plain modules of signals, or in services an element gives to the part of the page below it; formatting lives in methods, and native fields are read with events, or follow a signal with <code>@@fieldValue</code> of <code>@xaendar/forms</code>, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives. The <a href=\"/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
       }
     },
     "patterns": {
@@ -2738,7 +2738,7 @@
       "forms": {
         "eyebrow": "Patterns",
         "title": "Forms",
-        "lead": "A form is a native <code>&lt;form&gt;</code>. For a small one plain elements are enough: their events write signals, and computed signals validate them. <code>@xaendar/forms</code> gives each field the states, the validators and the errors of Angular’s forms, and makes a component a field of the form. The two-way binding, <code>[(value)]</code>, binds the models of components, not native fields: a directive writes values back into them when the state has to drive them.",
+        "lead": "A form is a native <code>&lt;form&gt;</code>. For a small one plain elements are enough: their events write signals, and computed signals validate them. <code>@xaendar/forms</code> gives each field the states, the validators and the errors of Angular’s forms, and makes a component a field of the form. The two-way binding, <code>[(value)]</code>, binds the models of components and directives: on a native field, <code>@@fieldValue</code> keeps the field and a signal on the same value.",
         "readingTheFields": {
           "title": "Reading the fields",
           "example1": "A sign-up form",
@@ -2747,10 +2747,15 @@
         },
         "writingTheFields": {
           "title": "Writing the fields",
-          "p1": "Reading is enough as long as the user is the only one changing the fields. When the state changes them too, with a reset, a default or a formatting, binding <code>value</code> is not enough.",
-          "example1": "The value attribute and the value property",
-          "p2": "Type in the first field, then press <strong>Reset</strong>: the signal is cleared, the field is not. A binding sets the <code>value</code> <em>attribute</em>, which a field only uses as its initial value: once the user has typed, the field shows its <code>value</code> <em>property</em>, and ignores the attribute. The second field uses <code>exBindValue</code>, a directive writing the property in an effect, and follows the signal in both directions. The same directive drives the select. Beside <code>@@formField</code>, described below, in either order, the validators check the value it writes too.",
-          "p3": "The directive skips the write when the field already holds the value: writing it again while the user types would move the caret to the end."
+          "p1": "Reading is enough as long as the user is the only one changing the fields. When the state changes them too, with a reset, a default or data that arrive, binding <code>value</code> is not enough: <code>@@fieldValue</code> of <code>@xaendar/forms</code> (<code>xd add forms</code>) keeps a field and a signal on the same value, whoever writes it, with no method for each field.",
+          "example1": "One value for a field and its signal",
+          "p2": "Type in the first field, then press <strong>Fill from the code</strong>: the signal changes, the field does not. A binding sets the <code>value</code> <em>attribute</em>, as in HTML, which a field only uses as its initial value: once the user has typed, the field shows its <code>value</code> <em>property</em>. The other fields follow their signals in both directions. The name of the model is the property of the DOM the field is read by, so that the build refuses a signal of another type:",
+          "p3": "A model the field does not have, as <code>[(checked)]</code> on a text, is an error in development. <code>type=\"file\"</code> is refused, since the browser lets only the user choose files. The listeners of <code>(input)</code> and <code>(change)</code> in the template find the new value in the signal, and one may correct the field, or write the signal. A number half typed stays as it is, and the caret does not move. The reset of the form gives each signal the value it had when its field was rendered.",
+          "p2Li1": "<code>[(value)]</code>, a text: <code>&lt;input&gt;</code>, <code>&lt;textarea&gt;</code>, the option chosen in a <code>&lt;select&gt;</code>, and the radio chosen in its group, with the directive and the same signal on each one (<code>null</code> chooses none); a signal of some texts only, <code>signal&lt;'small' | 'large'&gt;</code>, is accepted;",
+          "p2Li2": "<code>[(valueAsNumber)]</code>, a number, or <code>null</code> while the field holds none: <code>type=\"number\"</code> and <code>type=\"range\"</code>; on a date or a time it is the number of milliseconds the DOM gives, and <code>[(value)]</code> its text;",
+          "p2Li3": "<code>[(checked)]</code>, a boolean: <code>type=\"checkbox\"</code>;",
+          "p2Li4": "<code>[(values)]</code>, the array of the values chosen: <code>&lt;select multiple&gt;</code>, for which the DOM has no such property.",
+          "p4": "Alone it gives a field neither states nor errors: those are of <code>@@formField</code>, described below, which goes on the same field, in either order, and checks the value the code writes too. Its validators can read the signal of another field, as to compare two passwords. On the server the value is in the HTML of an <code>&lt;input&gt;</code> and of a <code>&lt;textarea&gt;</code>; a <code>&lt;select&gt;</code> shows its first option until it hydrates, unless the options write <code>selected=\"{ room() === 'large' }\"</code> too, and a date bound by <code>[(valueAsNumber)]</code> is empty until then. What the user changes before the hydration goes into the signal."
         },
         "formAssociated": {
           "title": "Fields with @xaendar/forms",
@@ -2788,12 +2793,12 @@
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
-            "heading": "A select gets its options after its directives",
-            "body": "A custom directive starts before the children of its element are rendered, as shown in <a href=\"/en/directives/custom\">Custom directives</a>. A select has no options yet in <code>onInit</code>, so a value written there is lost and the first option stays selected. <code>exBindValue</code> starts its effect a microtask later, when the options exist."
+            "heading": "The options of a select can arrive later",
+            "body": "<code>@@fieldValue</code> chooses the option as soon as it is rendered, in an <code>@if</code> or with data that arrive, and keeps the value of the signal while no option has it: the select shows none chosen. A directive of your own starts before the children of its element are rendered, as shown in <a href=\"/en/directives/custom\">Custom directives</a>: a select has no options yet in its <code>onInit</code>, and a value written there is lost."
           },
           "callout2": {
             "heading": "Checkboxes",
-            "p1": "<code>checked</code> is a boolean attribute: bound to a boolean, it is added for <code>true</code> and removed for <code>false</code>. But, like <code>value</code>, it is only the initial state: once the user clicks the box, the attribute no longer changes it."
+            "p1": "<code>checked</code> is a boolean attribute: bound to a boolean, it is added for <code>true</code> and removed for <code>false</code>. But, like <code>value</code>, it is only the initial state: once the user clicks the box, the attribute no longer changes it: <code>@@fieldValue([(checked)]=\"done\")</code> does."
           }
         },
         "summary": {
@@ -2806,8 +2811,8 @@
           "td4": "A <code>computed</code> over the fields, or <code>@@formField</code> with its validators, which also gives the states of each field",
           "td5": "Submit",
           "td6": "<code>(submit)</code> with <code>preventDefault()</code>",
-          "td7": "Write a field",
-          "td8": "A directive setting the property in an effect",
+          "td7": "Keep a field and a signal on the same value",
+          "td8": "<code>@@fieldValue</code>, with the model of the field: <code>[(value)]</code>, <code>[(valueAsNumber)]</code>, <code>[(checked)]</code>, <code>[(values)]</code>",
           "td9": "Test a field and its form",
           "td10": "<code>formFieldHarness</code>, <code>formHarness</code> of <code>@xaendar/forms/testing</code>",
           "td11": "Make a component a field",
@@ -3223,7 +3228,7 @@
           "td20": "<code>@let</code>, also called a template variable, a value read as <code>name</code>, as in Angular, kept up to date with what it reads: see <a href=\"/en/templates/let\">@let</a>",
           "td21": "The same prefix, without brackets: <code>class.x=\"{ condition }\"</code>, with the value in braces, merged class by class with the directives and the component as in Angular. There is no <code>[class]</code> bound to an object: <code>class=\"{`a ${b()}`}\"</code> binds the string, and <code>@@class</code> of <code>@xaendar/directives</code> takes an object, see <a href=\"/en/directives/class\">Classes</a>, and <a href=\"/en/templates/binding\">Binding</a>.",
           "td22": "<code>@Model</code> and <code>@Model.required</code> on an accessor typed <code>ModelSignal</code>: <code>set</code> and <code>update</code> dispatch the event of change, <code>valueChange</code>",
-          "td23": "The same syntax, <code>[(value)]=\"signal\"</code>, with the signal named without call, on components and directives. Native fields have no model: see <a href=\"/en/patterns/forms\">Forms</a>.",
+          "td23": "The same syntax, <code>[(value)]=\"signal\"</code>, with the signal named without call, on components and directives. On a native field, <code>@@fieldValue([(value)]=\"signal\")</code> of <code>@xaendar/forms</code>: see <a href=\"/en/patterns/forms\">Forms</a>.",
           "td24": "The same key events: the key after the event, <code>(keyup.escape)</code>, the modifiers <code>alt</code>, <code>control</code>, <code>meta</code> and <code>shift</code> before it, matched exactly, and <code>code</code> for <code>event.code</code>; in <code>@HostListener('document:keydown.escape')</code> too. A <code>keydown</code> the input method takes, such as the one of the Enter confirming a word in Japanese, never calls them. See <a href=\"/en/templates/events\">Event listeners</a>.",
           "td25": "The same prefix, without brackets: <code>attr.title=\"{ hint() }\"</code> writes the attribute, never the input of the same name. <code>null</code> is no opinion, and the attribute is merged with the host bindings of the directives and of the component, the template winning. See <a href=\"/en/templates/binding\">Binding</a>.",
           "td26": "<code>writableComputed</code>, <code>fromObservable</code>, <code>debounced</code>: see <a href=\"/en/signals/utilities\">Watching, waiting, converting</a>"
@@ -3235,7 +3240,7 @@
           "li4": "<strong>Templates are strict.</strong> Listeners call one method, expressions cannot assign or create objects, and a few characters must be escaped. See <a href=\"/en/reference/template-syntax\">the cheat sheet</a>.",
           "callout1": {
             "heading": "Not available",
-            "body": "<code>[(ngModel)]</code> on native fields, and an object holding the state of a whole form, as a <code>FormGroup</code> does: <a href=\"/en/patterns/forms\">Forms</a> shows how to cover the common cases. Forms, dependency injection, the router and the HTTP client are packages of their own, <a href=\"/en/patterns/forms\"><code>@xaendar/forms</code></a>, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a> and <a href=\"/en/reference/api/http/httpRequest\"><code>@xaendar/http</code></a>."
+            "body": "An object holding the state of a whole form, as a <code>FormGroup</code> does: <a href=\"/en/patterns/forms\">Forms</a> shows how to cover the common cases. Forms, dependency injection, the router and the HTTP client are packages of their own, <a href=\"/en/patterns/forms\"><code>@xaendar/forms</code></a>, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a> and <a href=\"/en/reference/api/http/httpRequest\"><code>@xaendar/http</code></a>."
           }
         }
       },
@@ -3671,7 +3676,7 @@
           "title": "What does not exist",
           "th1": "Missing",
           "th2": "Instead",
-          "td1": "<code>prop=\"{ … }\"</code> and a listener; a directive writing the property. <code>[(x)]</code> binds only the models of components and directives",
+          "td1": "<code>@@fieldValue([(value)]=\"name\")</code> of <code>@xaendar/forms</code> on a native field. <code>[(x)]</code> binds only the models of components and directives",
           "td2": "Call <code>preventDefault()</code> or <code>stopPropagation()</code> on <code>$event</code> in the method. Key events, such as <code>(keydown.enter)</code>, are the only modifiers",
           "td3": "Each attribute with its name, <code>disabled=\"{ disabled() }\"</code>",
           "td4": "Pipes",
@@ -4246,7 +4251,7 @@
           "example1": "A boolean bound to an attribute",
           "p1": "A boolean attribute counts by its presence, not by its value, and a binding writes a boolean that way: <code>true</code> adds the attribute empty, <code>false</code> removes it. The first button is disabled only while it is locked, as the second one, which uses a <a href=\"/en/templates/conditional-bindings\">conditional binding</a>. An <code>aria-*</code> attribute, or an enumerated one that takes <code>false</code> (<code>draggable</code>, <code>spellcheck</code>, <code>contenteditable</code>), gets the text instead: <code>aria-pressed</code> reads <code>\"true\"</code> or <code>\"false\"</code>. A static value is a string: <code>disabled=\"false\"</code> still disables.",
           "example2": "The value attribute and the value property",
-          "p2": "Type in both fields, then reset. A binding sets the <code>value</code> attribute, which is only the initial value of the field: once the user has typed, the field shows its <code>value</code> property, and the first field is not cleared. The second field sets the property from an effect. The <a href=\"/en/patterns/forms\">Forms</a> pattern wraps this in a directive. The <code>muted</code> of a <code>&lt;video&gt;</code> or of an <code>&lt;audio&gt;</code> is an initial state too: it mutes the element when it is created, and a binding changing later leaves the sound as it is. To turn it off and on, set <code>element.muted</code> in the code.",
+          "p2": "Type in both fields, then reset. A binding sets the <code>value</code> attribute, which is only the initial value of the field: once the user has typed, the field shows its <code>value</code> property, and the first field is not cleared. The second field sets the property from an effect. <code>@@fieldValue</code>, in <a href=\"/en/patterns/forms\">Forms</a>, does it for every kind of field. The <code>muted</code> of a <code>&lt;video&gt;</code> or of an <code>&lt;audio&gt;</code> is an initial state too: it mutes the element when it is created, and a binding changing later leaves the sound as it is. To turn it off and on, set <code>element.muted</code> in the code.",
           "callout1": {
             "heading": "Text around an expression",
             "p1": "Braces count only when they hold the whole value: a value mixing text and braces is static, and the braces end up in the attribute, while one starting with an expression holds only that expression, text after it being an error. Bind a template literal to join text and values."
@@ -5664,7 +5669,7 @@
           },
           "fields": {
             "title": "Fields edited before the scripts",
-            "p1": "A field the user fills in before the scripts load keeps its value: a template writes <code>value</code> and <code>checked</code> as attributes, which only set the initial value, and only where they differ. A directive writing the <code>value</code> property skips its first write when the <code>value</code> of the field differs from its <code>defaultValue</code>: the user changed it. A <code>&lt;details&gt;</code> or a <code>&lt;dialog&gt;</code> the user opened or closed stays so too, whatever its <code>open</code> says: the template writes it from the next change on, and a <code>(toggle)</code> tells the component what the user did."
+            "p1": "A field the user fills in before the scripts load keeps its value: a template writes <code>value</code> and <code>checked</code> as attributes, which only set the initial value, and only where they differ. A directive writing the <code>value</code> property skips its first write when the <code>value</code> of the field differs from its <code>defaultValue</code>: the user changed it. <code>@@fieldValue</code> of <a href=\"/en/patterns/forms\"><code>@xaendar/forms</code></a> gives the signal what the user wrote. A <code>&lt;details&gt;</code> or a <code>&lt;dialog&gt;</code> the user opened or closed stays so too, whatever its <code>open</code> says: the template writes it from the next change on, and a <code>(toggle)</code> tells the component what the user did."
           },
           "eventReplay": {
             "title": "Events before the hydration",
@@ -7239,7 +7244,7 @@
     },
     "[TypeChecker] [(value)] binds a model of a component or of a directive: <input> is not a component imported in the template.": {
       "cause": "A two-way binding on a native element, or on a custom element of another library: neither declares models.",
-      "fix": "Listen to the event of the element and write the signal in the event handler, as in Forms; for a component, import it in the template."
+      "fix": "On an input, a select or a textarea, bind the model of @@fieldValue of @xaendar/forms: @@fieldValue([(value)]=\"name\"); on another element, listen to its event and write the signal in the event handler. For a component, import it in the template."
     },
     "[TypeChecker] [(value)] binds the input \"value\" and its event \"valueChange\", which QuantityLabelComponent does not both declare: declare a model with @Model, or an input and an event with these names.": {
       "cause": "The component or the directive does not declare the input, or its event of change.",

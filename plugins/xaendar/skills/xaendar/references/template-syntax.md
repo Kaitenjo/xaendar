@@ -442,7 +442,7 @@ Forbidden    assignments, new, arrow and function expressions, this, a cast of a
 | Missing | Instead |
 | --- | --- |
 | `[prop]="…"` | `prop="{ … }"` |
-| `[(ngModel)]`, two-way binding of a native field | `(input)` and a directive writing the property; `[(x)]` binds only the models of components and directives |
+| `[(ngModel)]`, two-way binding of a native field | `@@fieldValue([(value)]="name")` of `@xaendar/forms` on a native field (api/forms.md); `[(x)]` binds only the models of components and directives |
 | `(keydown.enter.prevent)`, `.stop` modifiers | `preventDefault()`/`stopPropagation()` on `$event` in the method; `(keydown.enter)` key events exist |
 | `{...attrs}`, `{disabled}` shorthand | each attribute with its name, `disabled="{ disabled() }"` |
 | Pipes | Methods (in text) and computed signals |

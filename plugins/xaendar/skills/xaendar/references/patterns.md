@@ -112,33 +112,10 @@ The same with `@switch`, when each state needs its own markup:
 
 - A form control written as a component (a toggle, a stepper, a date picker) declares its value as a `@Model` and the form binds it with `[(value)]="field"`, `field` a signal of the form.
 - To take part in a native `<form>` too (`FormData`, `required` blocking the submission, `reset()`, `<fieldset disabled>`), the component declares `FormAssociatedDirective` (`@xaendar/forms`) in its `hostDirectives`, keeps it in a field named `control` (not `form`, the native property holding the `<form>`) and calls `control.setValue(this.value)` (and `control.setValidators([...])` for its own constraints) in `onInit`; it dispatches `input` and `change` when the user changes its value. The code using any field, native or such a component, applies `@@formField(validators="{[...]}")` for Angular's states and errors, read with `@Query.ref('name', { read: FormFieldDirective })` (api/forms.md).
-- Read each field with `(input)` (text) or `(change)` (select, checkbox) calling a method: `this.name.set((event.target as HTMLInputElement).value)`, or pass a ref property: `(input)="setName(field.value)"`.
+- Read a field with `@@fieldValue`, below, or, when only the user writes it, with `(input)` (text) or `(change)` (select, checkbox) calling a method: `this.name.set((event.target as HTMLInputElement).value)`, or pass a ref property: `(input)="setName(field.value)"`.
 - Validate with a `computed` over the field signals; show the errors after the first submit attempt.
 - `<form novalidate (submit)="submit($event)">`, and `event.preventDefault()` in the method: without `novalidate` no `submit` comes while a field is invalid. When the fields have constraints or `@@formField`, the method calls `checkValidity()` of the form before sending.
-- `value` and `checked` bindings are only the initial state. To write a field from the state (reset, formatting), use a directive writing the property:
-
-```ts
-@Directive({
-  selector: 'appBindValue'
-})
-export class BindValueDirective extends CustomDirective<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement> {
-  @Property('')
-  public accessor value!: InputSignal<string>;
-
-  public onInit(): void {
-    // The options of a select are rendered after onInit
-    queueMicrotask(() => {
-      this.effect(() => {
-        const value = this.value();
-        // Writing the same value would move the caret to the end
-        if (this.element.value !== value) {
-          this.element.value = value;
-        }
-      });
-    });
-  }
-}
-```
+- `value` and `checked` bindings write the attribute, as in HTML: only the initial state. To keep a native field and a signal on the same value, reset and formatting included, apply `@@fieldValue` of `@xaendar/forms` instead of a listener for each field: `<input @@fieldValue([(value)]="name") />`, `[(valueAsNumber)]` for a number, `[(checked)]` for a checkbox, `[(values)]` for a `<select multiple>` (api/forms.md). Never write a directive of your own for it.
 
 A field without bound value is emptied by `form.reset()`; `new FormData(form)` reads a whole form.
 

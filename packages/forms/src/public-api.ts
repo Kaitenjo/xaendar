@@ -1,3 +1,4 @@
+export { FieldValueDirective } from './directives/field-value/field-value.directive';
 export { FormAssociatedDirective } from './directives/form-associated/form-associated.directive';
 export { FormFieldDirective } from './directives/form-field/form-field.directive';
 export type { FormError } from './types/form-error.type';

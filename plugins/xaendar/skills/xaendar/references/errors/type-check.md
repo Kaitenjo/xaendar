@@ -162,7 +162,7 @@ Messages prefixed `[TypeChecker]`.
 ### `[TypeChecker] [(value)] binds a model of a component or of a directive: <input> is not a component imported in the template.`
 
 - **Cause:** A two-way binding on a native element, or on a custom element of another library: they declare no model.
-- **Fix:** Bind the attribute and listen to the event: (input)="setName(field.value)", and write the DOM property from a directive (patterns.md, Forms).
+- **Fix:** On an input, a select or a textarea, bind the model of @@fieldValue of @xaendar/forms: @@fieldValue([(value)]="name") (api/forms.md). On another element, bind the attribute and listen to its event.
 
 ### `Property 'set' does not exist on type 'Computed<number>'.`
 
