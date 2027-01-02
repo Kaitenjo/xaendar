@@ -41,6 +41,7 @@ export const MUTATION: SourceFile = {
   name: 'no-signal-mutation.ts',
   lang: 'ts',
   code: `private readonly _items = signal<string[]>([]);
+private readonly _todos = signal<Todo[]>([]);
 
 public add(item: string): void {
   // ✗ the signal holds the same array: nothing is updated
@@ -52,6 +53,14 @@ public add(item: string): void {
 
   // ✓ a new array
   this._items.update(items => [...items, item]);
+}
+
+public complete(id: number): void {
+  // ✗ the row of the @for shows the same object: nothing is updated
+  this._todos().find(todo => todo.id === id)!.done = true;
+
+  // ✓ a new array, with a copy of the item
+  this._todos.update(todos => todos.map(todo => todo.id === id ? { ...todo, done: true } : todo));
 }`
 };
 

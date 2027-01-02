@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "eslint-plugin",
+    "claude-plugin"
+  ],
+  "en": "The rule `no-signal-mutation` of `@xaendar/eslint-plugin` also reports an item of a list changed in place, reached with `find`, `at`, `forEach`, `for…of` or the `get` of a `Map` (`todos().find(todo => todo.id === id)!.done = true`): its row of a `@for` stays as it was, even when the signal is given a new list.",
+  "it": "La regola `no-signal-mutation` di `@xaendar/eslint-plugin` segnala anche l’elemento di una lista cambiato sul posto, raggiunto con `find`, `at`, `forEach`, `for…of` o il `get` di una `Map` (`todos().find(todo => todo.id === id)!.done = true`): la sua riga di un `@for` resta com’era, anche se il signal riceve una lista nuova."
+}
