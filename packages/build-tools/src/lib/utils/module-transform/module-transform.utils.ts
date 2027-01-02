@@ -1,6 +1,7 @@
 import remapping, { type SourceMapInput } from '@jridgewell/remapping';
 import type { ExtensionModuleMap, ExtensionRegistry } from '@xaendar/compiler';
 import * as typescript from 'typescript';
+import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import { MODULE_FILE_RE, NODE_MODULES_RE } from '../../costants/module-file-regex';
 import { describeTemplateWarning } from '../../plugin/plugin-utils/plugin.utils';
 import type { ModuleTransformResult } from '../../types/module-transform-result.type';
@@ -18,28 +19,34 @@ export function isTransformableModule(path: string): boolean {
 }
 
 /**
- * Finds the module transforms of the compiler extensions that run over a module: the ones of the extensions the build gives
- * options (`XaendarPluginState.extensionOptions`), for a module of the project (see {@link isTransformableModule}).
+ * Finds the module transforms of the compiler extensions that run over a module of the project (see
+ * {@link isTransformableModule}).
+ *
+ * N.B. Deliberate, for speed: the one of `@xaendar/i18n`, which a project loads as soon as it depends on the package, is
+ * left out without the `i18n` option, since it would change nothing and Vitest would keep no module of the project in its
+ * cache (see `createConfigureVitestHook`).
  *
  * @param state - The shared plugin state: the extensions of the project and their options.
  * @param path - The id of the module, the path of its file.
  * @returns The transforms, in their order, none for a module left as it is.
  */
 export function findModuleTransforms(state: Pick<XaendarPluginState, 'extensions' | 'extensionOptions'>, path: string): ExtensionRegistry['moduleTransforms'] {
-  const { extensionOptions } = state;
-  const entries = extensionOptions ? (state.extensions?.registry.moduleTransforms ?? []).filter(({ extension }) => Object.hasOwn(extensionOptions, extension)) : [];
-  return entries.length && isTransformableModule(path) ? entries : [];
+  const entries = state.extensions?.registry.moduleTransforms;
+  if (!entries?.length || !isTransformableModule(path)) {
+    return [];
+  }
+
+  return state.extensionOptions?.[I18N_EXTENSION_NAME] ? entries : entries.filter(({ extension }) => extension !== I18N_EXTENSION_NAME);
 }
 
 /**
- * Runs the module transforms of the compiler extensions (`CompilerExtension.transformModule`) of the project over a module,
- * for the extensions the build gives options (`XaendarPluginState.extensionOptions`): each is given the code the one before
- * returned, with the TypeScript of the plugin. The warnings they report are given to `warn` with the file, the line and the
- * code they are about; the map of each rewrite is composed with the ones before, so that the code maps back to the module as
- * it was given.
+ * Runs the module transforms of the compiler extensions (`CompilerExtension.transformModule`) of the project over a module:
+ * each is given the code the one before returned, with its options (`XaendarPluginState.extensionOptions`), if any, and the
+ * TypeScript of the plugin. The warnings they report are given to `warn` with the file, the line and the code they are
+ * about; the map of each rewrite is composed with the ones before, so that the code maps back to the module as it was given.
  *
- * A build with no options for an extension with a module transform costs the test of the state, and a module that is not
- * one of the project (see {@link isTransformableModule}) that and the test of its id: nothing is read.
+ * A build without an extension with a module transform costs the test of the state, and a module that is not one of the
+ * project (see {@link isTransformableModule}) that and the test of its id: nothing is read.
  *
  * @param state - The shared plugin state: the extensions of the project and their options.
  * @param code - The code of the module.
@@ -63,7 +70,7 @@ export function transformModules(state: Pick<XaendarPluginState, 'extensions' | 
     const read = current;
     let result: ReturnType<typeof transformModule>;
     try {
-      result = transformModule({ code: read, fileName: path }, { options: state.extensionOptions![extension], typescript, report: warning => warn(`${path}\n${describeTemplateWarning(read, warning)}`) });
+      result = transformModule({ code: read, fileName: path }, { options: state.extensionOptions?.[extension], typescript, report: warning => warn(`${path}\n${describeTemplateWarning(read, warning)}`) });
     } catch (error) {
       throw describeModuleError(error, read, path);
     }

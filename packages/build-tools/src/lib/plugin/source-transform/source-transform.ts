@@ -10,10 +10,9 @@ import { transformModules } from '../../utils/module-transform/module-transform.
  * are written, as the commands of the CLI do. Transpiled, they would say something else: Vite writes the value of the member
  * of an `enum` in place of its name, which `@xaendar/i18n` names a placeholder after.
  *
- * The extensions first check a module (`checkModule` of `CompilerExtension`), whatever options the build gives them (see
- * `checkProjectModule`), an error failing the build and showing in the overlay of the dev server. The ones the build gives
- * options then transform it (`transformModule`: `@xaendar/i18n` replaces `msg` with its translation), and the plugins after
- * this one get the code they wrote, with its map.
+ * The extensions first check a module (`checkModule` of `CompilerExtension`, see `checkProjectModule`), an error failing the
+ * build and showing in the overlay of the dev server. They then transform it (`transformModule`: `@xaendar/i18n` replaces
+ * `msg` with its translation), and the plugins after this one get the code they wrote, with its map.
  *
  * An error of an extension fails the build, naming the file, the line and the code; its warnings are warnings of Vite with
  * the same.

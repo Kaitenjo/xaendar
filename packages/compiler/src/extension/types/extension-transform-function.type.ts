@@ -4,8 +4,7 @@ import type { ExtensionTransformContext } from './extension-transform-context.ty
 /**
  * Transforms the nodes of a template before its code is generated, in `compile` and `compileServer` (never for the
  * type-check or the editor, which read the template as it is written): the nodes the extension returns are the ones both
- * generators write. It runs only for the extensions `CompileOptions.extensionOptions` has an entry for, in the order of the
- * registry, each given what the one before returned.
+ * generators write. The ones of several extensions run in the order of the registry, each given what the one before returned.
  *
  * The nodes are the compilation's own, parsed again for it: the function may change them and return them, or return
  * others. A node it adds carries the span of the one it replaces, so that the errors of the generators and the code they

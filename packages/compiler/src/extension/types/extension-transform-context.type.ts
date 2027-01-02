@@ -7,7 +7,8 @@ import type { ExtensionWarning } from './extension-warning.type';
 export type ExtensionTransformContext = {
   /**
    * The options of the compilation for this extension, as `CompileOptions.extensionOptions` gives them under its name:
-   * `unknown`, the extension checks them.
+   * `unknown`, the extension checks them. The Vite plugin gives the ones of `@xaendar/i18n` alone, `undefined` to any
+   * other, which takes its own from the function making it.
    */
   readonly options: unknown;
   /**

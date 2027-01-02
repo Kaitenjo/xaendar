@@ -88,13 +88,20 @@ describe('isTransformableModule', () => {
 });
 
 describe('transformModules', () => {
-  it('does nothing for a build giving no options, or none to an extension with a module transform, reading no module', () => {
+  it('runs the one of every other extension, giving it no options', () => {
+    const transformModule = vi.fn(() => undefined);
+
+    transformModules(state([extension('@xaendar/i18n', transformModule), extension('a', transformModule)]), 'x', '/p/a.ts', vi.fn());
+
+    expect(transformModule).toHaveBeenCalledExactlyOnceWith({ code: 'x', fileName: '/p/a.ts' }, expect.objectContaining({ options: undefined }));
+  });
+
+  it('does nothing without an extension having a module transform, nor with the one of @xaendar/i18n without its option', () => {
     const transformModule = vi.fn();
     const warn = vi.fn();
 
-    expect(transformModules(state([extension('a', transformModule)]), 'x', '/p/a.ts', warn)).toBeUndefined();
-    expect(transformModules(state([extension('a', transformModule)], {}), 'x', '/p/a.ts', warn)).toBeUndefined();
-    expect(transformModules(state([extension('a', transformModule)], { b: {} }), 'x', '/p/a.ts', warn)).toBeUndefined();
+    expect(transformModules(state([extension('@xaendar/i18n', transformModule)]), 'x', '/p/a.ts', warn)).toBeUndefined();
+    expect(transformModules(state([extension('@xaendar/i18n', transformModule)], { b: {} }), 'x', '/p/a.ts', warn)).toBeUndefined();
     expect(transformModules({ extensionOptions: { a: {} } }, 'x', '/p/a.ts', warn)).toBeUndefined();
     expect(transformModules(state([{ name: 'a', apiVersion: 1 }], { a: {} }), 'x', '/p/a.ts', warn)).toBeUndefined();
     expect(transformModule).not.toHaveBeenCalled();

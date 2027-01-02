@@ -32,8 +32,8 @@ async function rejectImport(): Promise<never> {
 /**
  * Compiles a template with some extensions, to specify them: the code of the browser, the code of the server if a server
  * compiler is given, the text of the type-check, and every problem the stages found, which it reports instead of throwing
- * (a registration the compiler rejects is the one error it throws, as `createRegistry` does). With `extensionOptions` the
- * transforms of the extensions run for the generated code, whose warnings are among the problems.
+ * (a registration the compiler rejects is the one error it throws, as `createRegistry` does). The transforms of the
+ * extensions run for the generated code, and their warnings are among the problems.
  *
  * @example
  * const { client, diagnostics } = await compileWith([myExtension], '@mine (a) { b }');

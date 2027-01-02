@@ -51,20 +51,21 @@ export type CompilerExtension = {
    */
   element?: ExtensionElement;
   /**
-   * Transforms the nodes of a template before both generators write its code, when the options of the compilation have an
-   * entry for the extension (`CompileOptions.extensionOptions`): the type-check and the editor never run it.
+   * Transforms the nodes of a template before both generators write its code: the type-check and the editor never run it.
+   * An extension with options of its own is made by a function taking them (`analytics({ prefix: 'acme' })`), which the
+   * module the project lists calls.
    */
   transform?: ExtensionTransformFunction;
   /**
-   * Transforms the TypeScript and JavaScript modules of the project (never the templates) when the options of the build have
-   * an entry for the extension: the tool gives it the code and TypeScript, and takes back the new code with its source map.
+   * Transforms the TypeScript and JavaScript modules of the project (never the templates): the tool gives it the code and
+   * TypeScript, and takes back the new code with its source map.
    * `@xaendar/i18n` replaces `msg` with it.
    */
   transformModule?: ExtensionModuleTransformFunction;
   /**
    * Checks the TypeScript and JavaScript modules of the project (never the templates nor the ones of a package) without
-   * changing them, in a build and in the dev server, once for each version of a module: the build needs no options for the
-   * extension, unlike `transformModule`. The editor runs it on the component files.
+   * changing them, in a build and in the dev server, once for each version of a module. The editor runs it on the
+   * component files.
    */
   checkModule?: ExtensionModuleCheckFunction;
   /**

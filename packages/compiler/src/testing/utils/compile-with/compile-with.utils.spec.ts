@@ -108,10 +108,11 @@ describe('compileWith', () => {
     const server = vi.fn(async () => 'server code');
 
     const result = await compileWith([transforming], '<p>x</p>', { server, extensionOptions: { '@acme/t': { a: 1 } } });
-    const plain = await compileWith([transforming], '<p>x</p>');
+    const plain = await compileWith([], '<p>x</p>');
 
     expect(result.client).toContain('changed');
     expect(plain.client).toContain('\'x\'');
+    expect((await compileWith([transforming], '<p>x</p>')).client).toContain('changed');
     expect(result.typescript).toBe(plain.typescript);
     // The warnings of the browser are the ones of the server too: they are listed once
     expect(result.diagnostics).toEqual([{ message: 'options: {"a":1}', span: { start: 0, end: 1 } }]);

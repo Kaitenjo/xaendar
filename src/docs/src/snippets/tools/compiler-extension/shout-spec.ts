@@ -3,6 +3,7 @@ import { createRegistry, type ExtensionNode } from '@xaendar/compiler/extension'
 import { compileWith } from '@xaendar/compiler/testing';
 import { compileServer } from '@xaendar/ssr-compiler';
 import { describe, expect, it } from 'vitest';
+import { analytics } from './analytics';
 import audit from './audit';
 import shout from './compiler';
 import loud from './runtime-call';
@@ -85,7 +86,7 @@ describe('@acme/audit', () => {
 
 describe('@acme/loud', () => {
   it('calls its function on both sides, for a text and for an expression', async () => {
-    const { client, server, diagnostics } = await compileWith([loud], '<h1 title="Hi">{ name() }</h1>', { signals: ['name'], extensionOptions: { '@acme/loud': {} }, server: compileServer });
+    const { client, server, diagnostics } = await compileWith([loud], '<h1 title="Hi">{ name() }</h1>', { signals: ['name'], server: compileServer });
 
     expect(diagnostics).toEqual([]);
     for (const code of [client, server]) {
@@ -93,5 +94,15 @@ describe('@acme/loud', () => {
       expect(code).toContain('loud(\'Hi\')');
       expect(code).toContain('loud(this.name())');
     }
+  });
+});
+
+describe('@acme/analytics', () => {
+  it('writes the prefix of the project on both sides, in a block too', async () => {
+    const { client, server, diagnostics } = await compileWith([analytics({ prefix: 'acme' })], '@if (open()) { <button data-event="save">Save</button> }', { signals: ['open'], server: compileServer });
+
+    expect(diagnostics).toEqual([]);
+    expect(client).toContain('acme.save');
+    expect(server).toContain('acme.save');
   });
 });

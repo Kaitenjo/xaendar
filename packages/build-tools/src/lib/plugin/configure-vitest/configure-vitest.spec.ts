@@ -35,12 +35,14 @@ describe('createConfigureVitestHook()', () => {
     expect(createKey('\0virtual:xaendar-style:path=/project/src/card/card.css')).toBe(false);
   });
 
-  it('keeps the modules an extension may transform out of it, when the build gives it options', () => {
-    const extensions = { registry: createRegistry([{ name: 'messages', apiVersion: 1, transformModule: () => undefined }]) } as unknown as XaendarPluginState['extensions'];
+  it('keeps the modules an extension may transform out of it, but the ones @xaendar/i18n leaves alone without its option', () => {
+    const load = (name: string) => ({ registry: createRegistry([{ name, apiVersion: 1, transformModule: () => undefined }]) }) as unknown as XaendarPluginState['extensions'];
+    const extensions = load('messages');
 
-    expect(createKey('/project/src/store.ts', undefined, { extensions, extensionOptions: { messages: {} } })).toBe(false);
-    expect(createKey('/project/node_modules/library/index.js', undefined, { extensions, extensionOptions: { messages: {} } })).toBeUndefined();
-    expect(createKey('/project/src/store.ts', undefined, { extensions })).toBeUndefined();
+    expect(createKey('/project/src/store.ts', undefined, { extensions })).toBe(false);
+    expect(createKey('/project/node_modules/library/index.js', undefined, { extensions })).toBeUndefined();
+    expect(createKey('/project/src/store.ts', undefined, { extensions: load('@xaendar/i18n'), extensionOptions: { '@xaendar/i18n': {} } })).toBe(false);
+    expect(createKey('/project/src/store.ts', undefined, { extensions: load('@xaendar/i18n') })).toBeUndefined();
   });
 
   it('leaves any other module in it', () => {

@@ -27,6 +27,8 @@ const LOOKUP = '_translate';
  * what `missing` says is done; a translation `checkTranslation` finds problems with fails the build, naming them all, as the
  * one of a template does. The import of `msg` stays where it is, which the bundler drops once nothing uses it.
  *
+ * Without options, in a project that depends on the package alone, every module is left alone.
+ *
  * With the options of a build holding every locale (`mode: 'runtime'`) the messages are checked against every catalog and
  * looked up while the page runs (see `lookUpMessages`).
  *
@@ -39,7 +41,7 @@ const LOOKUP = '_translate';
  *   translation with `missing: 'error'`, or a translation is not valid (the error carries the span of the `msg`).
  */
 export const transformI18nModule: ExtensionModuleTransformFunction = ({ code, fileName }, { options, typescript, report }) => {
-  if (!code.includes(I18N_PACKAGE_NAME)) {
+  if (options === undefined || !code.includes(I18N_PACKAGE_NAME)) {
     return undefined;
   }
 

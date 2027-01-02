@@ -128,7 +128,7 @@ describe('compileServer with the transform of an extension', () => {
     apiVersion: 1,
     transform: (ast, { options, report }) => {
       report({ message: 'careful', span: { start: 0, end: 1 } });
-      (ast[0] as { children: unknown[] }).children = [{ type: ASTNodeType.Text, value: (options as { text: string }).text, span: { start: 0, end: 0 } }];
+      (ast[0] as { children: unknown[] }).children = [{ type: ASTNodeType.Text, value: (options as { text: string } | undefined)?.text ?? 'changed', span: { start: 0, end: 0 } }];
       return ast;
     }
   }]);
@@ -141,7 +141,7 @@ describe('compileServer with the transform of an extension', () => {
     expect(onWarning).toHaveBeenCalledWith({ message: 'careful', span: { start: 0, end: 1 } });
   });
 
-  it('writes the template as written without an entry for the extension', async () => {
-    expect(await compileServer('<p>x</p>', { signals: [], cache: createCache(), extensions })).toContain('<p>x</p>');
+  it('runs it without options too', async () => {
+    expect(await compileServer('<p>x</p>', { signals: [], cache: createCache(), extensions })).toContain('<p>changed</p>');
   });
 });

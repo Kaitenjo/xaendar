@@ -3,9 +3,9 @@ import type { ExtensionModuleResult } from './extension-module-result.type';
 import type { ExtensionModule } from './extension-module.type';
 
 /**
- * Transforms a module of the project, a TypeScript or JavaScript file and never a template, when the options of the build have
- * an entry for the extension: the tool (the Vite plugin) runs it on each module that is not in `node_modules`, in the order
- * of the registry, each given the code the one before returned. Neither the type-check nor the editor runs it.
+ * Transforms a module of the project, a TypeScript or JavaScript file and never a template: the tool (the Vite plugin)
+ * runs it on each module that is not in `node_modules`, in the order of the registry, each given the code the one before
+ * returned. Neither the type-check nor the editor runs it.
  *
  * It reads the code with `context.typescript` and returns the new code with its source map, or `undefined` when the module
  * is to stay as it is, which is what it does for most of them: decide cheaply (a look at the text) before parsing anything.

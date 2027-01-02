@@ -582,19 +582,18 @@ describe('compile with the transform of an extension', () => {
     }
   });
 
-  it('runs for the extensions the options have an entry for, over nodes of their own, before the code is generated', async () => {
+  it('runs for every extension having one, with its options if any, over nodes of their own, before the code is generated', async () => {
     const seen = new Array<unknown>();
-    const extensions = createRegistry([writer('@acme/a', '!', seen), writer('@acme/idle', '?')]);
+    const extensions = createRegistry([writer('@acme/a', '!', seen), writer('@acme/b', '?', seen), { name: '@acme/idle', apiVersion: 1 }]);
     const original = parseTemplate('<p>hi</p>', extensions);
 
     const code = await compile('<p>hi</p>', { signals: [], cache, extensions, extensionOptions: { '@acme/a': { mark: 1 } } });
 
-    expect(code).toContain('hi!');
-    expect(code).not.toContain('?');
-    expect(seen).toEqual([{ options: { mark: 1 }, source: '<p>hi</p>', registry: extensions }]);
+    expect(code).toContain('hi!?');
+    expect(seen).toEqual([{ options: { mark: 1 }, source: '<p>hi</p>', registry: extensions }, { options: undefined, source: '<p>hi</p>', registry: extensions }]);
     // The nodes parsed are shared by the steps of a build: the transform changed its own
     expect((original[0] as ElementNode).children).toMatchObject([{ value: 'hi' }]);
-    expect(await compile('<p>hi</p>', { signals: [], cache, extensions })).toContain('hi\'');
+    expect(await compile('<p>hi</p>', { signals: [], cache, extensions })).toContain('hi!?');
   });
 
   it('gives the type-check the template as it is written', async () => {
@@ -612,12 +611,10 @@ describe('compile with the transform of an extension', () => {
     expect(await compile('<p>x</p>', { signals: [], cache, extensions, extensionOptions: { '@acme/b': {}, '@acme/a': {} } })).toContain('x12');
   });
 
-  it('returns the nodes it was given when no extension has an entry, nothing parsed again', () => {
-    const extensions = createRegistry([writer('@acme/a', '!')]);
-    const nodes = parseTemplate('<p>x</p>', extensions);
+  it('returns the nodes it was given when no extension has a transform, nothing parsed again', () => {
+    const nodes = parseTemplate('<p>x</p>');
 
-    expect(transformTemplate('<p>x</p>', nodes, { extensions })).toBe(nodes);
-    expect(transformTemplate('<p>x</p>', nodes, { extensions, extensionOptions: {} })).toBe(nodes);
+    expect(transformTemplate('<p>x</p>', nodes, {})).toBe(nodes);
     expect(transformTemplate('<p>x</p>', nodes, { extensionOptions: { '@acme/a': {} } })).toBe(nodes);
     expect(transformTemplate('<p>x</p>', nodes, { extensions: createRegistry([{ name: '@acme/a', apiVersion: 1 }]), extensionOptions: { '@acme/a': {} } })).toBe(nodes);
   });

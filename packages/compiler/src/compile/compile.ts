@@ -150,26 +150,25 @@ function parseTemplateAnew(input: string, registry?: ExtensionRegistry): ASTNode
 }
 
 /**
- * Runs the transforms of the extensions the options have an entry for (`extensionOptions`, see
- * `CompilerExtension.transform`) over the nodes of a template, which the code of both generators is then written from:
- * `compile` and `compileServer` call it after the parsing, and the type-check and the editor never do, so that they read
- * the template as it is written.
+ * Runs the transforms of the extensions (`CompilerExtension.transform`) over the nodes of a template, which the code of
+ * both generators is then written from: `compile` and `compileServer` call it after the parsing, and the type-check and the
+ * editor never do, so that they read the template as it is written.
  *
  * The transforms may change the nodes they are given, which the caches of {@link parseTemplate} share: they run on a
  * parse of their own. They run in the order of the registry, each over what the one before returned, and an error of one
- * is a `TemplateError` of the stage `Transform` when it carries the span it is about. Without an extension to run the
+ * is a `TemplateError` of the stage `Transform` when it carries the span it is about. Without an extension having one the
  * nodes given are returned as they are, nothing parsed again.
  *
  * @param input - The raw HTML-like template source.
  * @param nodes - The nodes {@link parseTemplate} gave for it.
- * @param options - The extensions, their options and where their warnings go.
+ * @param options - The extensions, the options of the ones a tool configures, and where their warnings go.
  * @returns The nodes to generate the code of.
  * @throws A `TemplateError` if a transform throws.
  */
 export function transformTemplate(input: string, nodes: ASTNode[], options: Pick<CompileOptions, 'extensions' | 'extensionOptions' | 'onWarning'>): ASTNode[] {
   const { extensions, extensionOptions, onWarning } = options;
-  const entries: readonly ExtensionTransformEntry[] = extensionOptions ? (extensions?.transforms ?? []).filter(({ extension }) => Object.hasOwn(extensionOptions, extension)) : [];
-  if (!entries.length) {
+  const entries: readonly ExtensionTransformEntry[] | undefined = extensions?.transforms;
+  if (!entries?.length) {
     return nodes;
   }
 
@@ -177,7 +176,7 @@ export function transformTemplate(input: string, nodes: ASTNode[], options: Pick
   for (let i = 0; i < entries.length; i++) {
     const { extension, transform } = entries[i];
     try {
-      transformed = transform(transformed, { options: extensionOptions![extension], source: input, registry: extensions!, report: warning => onWarning?.(warning) });
+      transformed = transform(transformed, { options: extensionOptions?.[extension], source: input, registry: extensions!, report: warning => onWarning?.(warning) });
     } catch (err) {
       throw formatErrorWithPrefix('Transform', input, err);
     }

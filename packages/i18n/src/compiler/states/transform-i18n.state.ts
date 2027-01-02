@@ -30,6 +30,8 @@ import { buildTranslationNodes } from '../utils/translation-nodes/translation-no
  * content, a branch the one of the branch of the source it takes the place of, so the errors of the generators and the
  * code point at what the template writes.
  *
+ * Without options, in a project that depends on the package alone, the template is the one written.
+ *
  * With the options of a build holding every locale (`mode: 'runtime'`) the template is not translated: its messages are
  * checked against every catalog and looked up while the page runs, in the locale of the application (see
  * `translateAtRuntime`).
@@ -42,6 +44,10 @@ import { buildTranslationNodes } from '../utils/translation-nodes/translation-no
  *   marker of the message).
  */
 export const transformI18n: ExtensionTransformFunction = (ast, { options, report, registry }) => {
+  if (options === undefined) {
+    return ast;
+  }
+
   const read = readCatalogOptions(options);
   assertNoTemplateMsg(ast, registry);
   const sites = collectMessageSites(ast, registry);

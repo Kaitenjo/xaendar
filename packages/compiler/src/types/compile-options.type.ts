@@ -106,10 +106,9 @@ export type CompileOptions = {
    */
   extensions?: ExtensionRegistry;
   /**
-   * The options of each extension for this compilation, by its name: `{ '@xaendar/i18n': { locale: 'it', catalog } }`. The
-   * transform of an extension (`CompilerExtension.transform`) runs, before the code is generated, only when the options
-   * have an entry for it, which it checks (`unknown`); the type-check never reads them. Without an entry the code is the
-   * one of the template as written.
+   * The options of each extension for this compilation, by its name: `{ '@xaendar/i18n': { locale: 'it', catalog } }`. They
+   * are how the tool calling the compiler configures an extension it knows, whose transform (`CompilerExtension.transform`)
+   * gets them, and checks them (`unknown`); the transform of any other one gets `undefined`. The type-check never reads them.
    */
   extensionOptions?: Readonly<Record<string, unknown>>;
   /**

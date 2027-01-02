@@ -6,8 +6,9 @@ import type { ExtensionWarning } from './extension-warning.type';
  */
 export type ExtensionModuleContext = {
   /**
-   * The options of the build for this extension, as the tool gives them (`CompileOptions.extensionOptions` of the templates
-   * holds the same, under the name of the extension): `unknown`, the extension checks them.
+   * The options the tool gives this extension (`CompileOptions.extensionOptions` of the templates holds the same, under the
+   * name of the extension): `unknown`, the extension checks them. The Vite plugin gives the ones of `@xaendar/i18n` alone,
+   * `undefined` to any other, which takes its own from the function making it.
    */
   readonly options: unknown;
   /**
