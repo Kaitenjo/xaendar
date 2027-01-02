@@ -96,6 +96,21 @@
       "options": "<p>Le opzioni di <code>Intl.RelativeTimeFormat</code> (<code>numeric: 'auto'</code> per «ieri», <code>style</code>) e un <code>locale</code>.</p>"
     }
   },
+  "formatRelativeDate": {
+    "summary": "Formatta quanto una data è lontana da un’altra, di solito l’ora attuale: «2 ore fa».",
+    "description": "<p>Sceglie l’unità adatta alla distanza, dai secondi agli anni, e la scrive come fa <a href=\"/it/reference/api/i18n/formatRelativeTime\"><code>formatRelativeTime()</code></a>. Conta il tempo trascorso, non i giorni del calendario: con <code>numeric: 'auto'</code> una data di 20 ore fa è «20 ore fa» anche se era ieri, e una di 26 giorni fa è «mese scorso» anche nello stesso mese. Una data non valida lancia un <code>RangeError</code>.</p>",
+    "members": {
+      "value": "<p>La data, o il suo tempo in millisecondi. <code>null</code> e <code>undefined</code> danno una stringa vuota.</p>",
+      "now": "<p>La data da cui si conta la distanza, o il suo tempo in millisecondi. La funzione non legge mai l’orologio: con un signal dell’applicazione il testo lo segue.</p>",
+      "options": "<p>Le opzioni di <code>Intl.RelativeTimeFormat</code> (<code>numeric: 'auto'</code> per «ieri», <code>style</code>) e un <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In un template",
+        "body": "<p><code>now</code> è un signal del componente, che un intervallo imposta ogni minuto.</p>"
+      }
+    }
+  },
   "formatList": {
     "summary": "Unisce gli elementi di un elenco come fa una frase: «rosso, verde e blu».",
     "description": "<p>Sopra <code>Intl.ListFormat</code>.</p>",

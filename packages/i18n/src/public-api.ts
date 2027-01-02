@@ -16,6 +16,7 @@ export { formatDate } from './utils/format-date/format-date.utils';
 export { formatList } from './utils/format-list/format-list.utils';
 export { formatNumber } from './utils/format-number/format-number.utils';
 export { formatPercent } from './utils/format-percent/format-percent.utils';
+export { formatRelativeDate } from './utils/format-relative-date/format-relative-date.utils';
 export { formatRelativeTime } from './utils/format-relative-time/format-relative-time.utils';
 export { locale, setLocale } from './utils/locale/locale.utils';
 export { _choiceParts, _contentParts, _messageParts, _partText } from './utils/message-parts/message-parts.utils';

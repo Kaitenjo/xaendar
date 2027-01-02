@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CODE_PLURAL, LANGUAGE_SWITCH, MESSAGES, ORDER_SUMMARY, PLURAL, START_I18N } from './i18n.snippets';
+import { CODE_PLURAL, LANGUAGE_SWITCH, MESSAGES, ORDER_SUMMARY, PLURAL, POST_DATE, START_I18N } from './i18n.snippets';
 
 /**
  * The symbols of `@xaendar/i18n`.
@@ -88,6 +88,18 @@ export const I18N_API: ApiPackage = {
         { name: 'unit', group: 'parameters', signature: 'unit: Intl.RelativeTimeFormatUnit' },
         { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.RelativeTimeFormatOptions>' }
       ],
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'formatRelativeDate',
+      kind: 'function',
+      signature: 'function formatRelativeDate(value: Date | number | null | undefined, now: Date | number, options?: FormatOptions<Intl.RelativeTimeFormatOptions>): string',
+      members: [
+        { name: 'value', group: 'parameters', signature: 'value: Date | number | null | undefined' },
+        { name: 'now', group: 'parameters', signature: 'now: Date | number' },
+        { name: 'options', group: 'parameters', signature: 'options?: FormatOptions<Intl.RelativeTimeFormatOptions>' }
+      ],
+      usage: [{ key: 'template', snippets: [POST_DATE] }],
       guides: ['tools/internationalization']
     },
     {

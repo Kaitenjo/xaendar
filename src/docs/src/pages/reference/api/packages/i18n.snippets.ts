@@ -18,6 +18,17 @@ export const ORDER_SUMMARY: SourceFile = {
 };
 
 /**
+ * The snippet `post-date.xd.component.html`, shown by the API reference of i18n.
+ */
+export const POST_DATE: SourceFile = {
+  name: 'post-date.xd.component.html',
+  lang: 'html',
+  code: `@import { formatRelativeDate } from '@xaendar/i18n'
+
+<time>{formatRelativeDate(post.date, now())}</time>`
+};
+
+/**
  * The snippet `language-switch.ts`, shown by the API reference of i18n.
  */
 export const LANGUAGE_SWITCH: SourceFile = {

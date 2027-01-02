@@ -336,7 +336,7 @@ handled with SSR, type-checking of the parameters of each message by the languag
   tools. `xd extract-i18n` writes the source catalog and checks every translation (same placeholders, valid ICU);
   `i18n.missing` in `xaendar.json` makes a missing translation an error or a warning.
 - A new package, `@xaendar/i18n`: the `locale` signal, `msg`, formatters over `Intl` (`formatNumber`,
-  `formatCurrency`, `formatDate`, `formatRelativeTime`, `formatList`, `pluralCategory`) imported in templates, as
+  `formatCurrency`, `formatDate`, `formatRelativeTime`, `formatRelativeDate`, `formatList`, `pluralCategory`) imported in templates, as
   they have no pipes, with their `Intl` instances cached per locale and options. Nothing of it costs when unused.
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.

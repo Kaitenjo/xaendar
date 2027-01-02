@@ -96,6 +96,21 @@
       "options": "<p>The <code>Intl.RelativeTimeFormat</code> options (<code>numeric: 'auto'</code> for \"yesterday\", <code>style</code>) and a <code>locale</code>.</p>"
     }
   },
+  "formatRelativeDate": {
+    "summary": "Formats how far a date is from another one, usually the current time: \"2 hours ago\".",
+    "description": "<p>It chooses the unit that suits the distance, from seconds to years, and writes it as <a href=\"/en/reference/api/i18n/formatRelativeTime\"><code>formatRelativeTime()</code></a> does. It counts the time elapsed, not the days of the calendar: with <code>numeric: 'auto'</code> a date of 20 hours ago is \"20 hours ago\" even if it was yesterday, and one of 26 days ago is \"last month\" even in the same month. An invalid date throws a <code>RangeError</code>.</p>",
+    "members": {
+      "value": "<p>The date, or its time in milliseconds. <code>null</code> and <code>undefined</code> give an empty string.</p>",
+      "now": "<p>The date the distance is counted from, or its time in milliseconds. The function never reads the clock: with a signal of the application the text follows it.</p>",
+      "options": "<p>The <code>Intl.RelativeTimeFormat</code> options (<code>numeric: 'auto'</code> for \"yesterday\", <code>style</code>) and a <code>locale</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In a template",
+        "body": "<p><code>now</code> is a signal of the component, which an interval sets every minute.</p>"
+      }
+    }
+  },
   "formatList": {
     "summary": "Joins the items of a list as a sentence does: \"red, green, and blue\".",
     "description": "<p>Over <code>Intl.ListFormat</code>.</p>",

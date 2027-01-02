@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "i18n",
+    "claude-plugin"
+  ],
+  "en": "`formatRelativeDate(post.date, now())` of `@xaendar/i18n` writes how far a date is from the time given, in the unit that suits the distance: `2 hours ago`, `in 3 days`.",
+  "it": "`formatRelativeDate(post.date, now())` di `@xaendar/i18n` scrive quanto una data è lontana dall'ora indicata, nell'unità adatta alla distanza: `2 ore fa`, `tra 3 giorni`."
+}
