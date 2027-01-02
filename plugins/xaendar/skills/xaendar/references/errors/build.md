@@ -673,8 +673,8 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `✖  Invalid i18n.locales["it"] in <path>: expected a path inside the folder of the project, as "locale/messages.it.json", not "../it.json".`
 
-- **Cause:** The `i18n` section of xaendar.json (`sourceLocale` required, `locales` the catalog of each other language, `source` the catalog of the messages, `missing`) holds something wrong, checked before any command reads the file: a key of `locales` that is not a language tag (`it_IT`), is the source language or is written twice once canonicalised (`pt-br` and `pt-BR`), a catalog that is not a `.json` path inside the folder of the project, two languages sharing a file, a `missing` that is not `error`, `warning` or `ignore`, or an unknown key (`Invalid i18n.other in <path>: expected one of sourceLocale, locales, source, missing, mode, url.`).
-- **Fix:** `"i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } }`: a valid tag, different from `sourceLocale`, and a file of its own for each language.
+- **Cause:** The `i18n` section of xaendar.json (`sourceLocale` required, `locales` the catalog of each other language, `source` the catalog of the messages, `missing`) holds something wrong, checked before any command reads the file: a key of `locales` that is not a language tag (`it_IT`), is the source language or is written twice once canonicalised (`pt-br` and `pt-BR`), a catalog that is not a `.json` path inside the folder of the project, two languages with the same first file, a list naming a file twice or the one of `source`, a `missing` that is not `error`, `warning` or `ignore`, or an unknown key (`Invalid i18n.other in <path>: expected one of sourceLocale, locales, source, missing, mode, url.`).
+- **Fix:** `"i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } }`: a valid tag, different from `sourceLocale`, and a file of its own for each language, the first of its list when it has one.
 
 ### `✖  <path>/xaendar.json has no i18n section: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.`
 

@@ -1,7 +1,9 @@
 import type { ExtensionDiagnostic, ExtensionDiagnosticsContext } from '@xaendar/compiler/extension';
 import type { I18nMessage } from '../types/i18n-message.type';
+import type { LocaleCatalog } from '../types/locale-catalog.type';
 import type { ProjectI18n } from '../types/project-i18n.type';
 import { readCatalogFile } from '../utils/catalog-file/catalog-file.utils';
+import { findTranslatingCatalog, readLocaleCatalogs } from '../utils/locale-catalogs/locale-catalogs.utils';
 import { collectMessageSites } from '../utils/message-extraction/message-extraction.utils';
 import { readProjectI18n } from '../utils/project-i18n/project-i18n.utils';
 import { findTemplateMsg } from '../utils/template-msg/template-msg.utils';
@@ -16,9 +18,10 @@ import { checkTranslation } from '../utils/translation/translation.utils';
  *   finds the conflicts across the project);
  * - when the project has an `i18n` section, a warning on a message whose `@@id` the source catalog holds with another text,
  *   which its translations were made from: the catalog is out of date;
- * - for each language whose catalog file exists and can be read: a problem on the message with no translation, an error or a
- *   warning as `missing` of the section says (none for `ignore`), and an error on a translation that is not valid
- *   (`checkTranslation`) with what is wrong with it.
+ * - for each language whose catalog files all exist and can be read: a problem on the message none of them translates, an error
+ *   or a warning as `missing` of the section says (none for `ignore`);
+ * - an error on a translation that is not valid (`checkTranslation`) with what is wrong with it, one for the languages sharing
+ *   the file it comes from.
  *
  * The files are read once per change (see `readCatalogFile`, `readProjectI18n`), so that a template analyzed again costs
  * the check of its messages.
@@ -89,27 +92,34 @@ function findOutOfDate(messages: readonly I18nMessage[], project: ProjectI18n): 
  * @returns The problems.
  */
 function findTranslationProblems(messages: readonly I18nMessage[], project: ProjectI18n): ExtensionDiagnostic[] {
-  const catalogs = new Array<{ locale: string, entries: ReadonlyMap<string, string> }>();
-  for (const [locale, path] of Object.entries(project.locales)) {
-    const catalog = readCatalogFile(path);
-    if (catalog) {
-      catalogs.push({ locale, entries: catalog.entries });
-    }
+  const languages = new Array<{ locale: string, catalogs: readonly LocaleCatalog[], complete: boolean }>();
+  for (const [locale, paths] of Object.entries(project.locales)) {
+    const catalogs = readLocaleCatalogs(paths);
+    languages.push({ locale, catalogs, complete: catalogs.length === paths.length });
   }
 
   const diagnostics = new Array<ExtensionDiagnostic>();
   for (let i = 0; i < messages.length; i++) {
     const { id, text, span } = messages[i];
     const missing = new Array<string>();
-    for (let j = 0; j < catalogs.length; j++) {
-      const { locale, entries } = catalogs[j];
-      const translation = entries.get(id);
-      if (!translation) {
-        missing.push(locale);
+    const checked = new Set<string>();
+    for (let j = 0; j < languages.length; j++) {
+      const { locale, catalogs, complete } = languages[j];
+      const catalog = findTranslatingCatalog(catalogs, id);
+      if (!catalog) {
+        if (complete) {
+          missing.push(locale);
+        }
+
         continue;
       }
 
-      const problems = checkTranslation(text, translation);
+      if (checked.has(catalog.path)) {
+        continue;
+      }
+
+      checked.add(catalog.path);
+      const problems = checkTranslation(text, catalog.entries.get(id)!);
       for (let k = 0; k < problems.length; k++) {
         const { kind, message, column } = problems[k];
         diagnostics.push({ span, severity: 'error', message: `The translation of "${id}" in ${locale} is not valid (${kind}${column === undefined ? '' : `, column ${column}`}): ${message}` });

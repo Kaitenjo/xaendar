@@ -100,6 +100,12 @@ const CATALOG_PATH: ConfigRule = {
   expected: 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json"',
   test: isCatalogPath
 };
+// The catalog of a language, or the list of the ones its messages are looked for in
+const CATALOG_PATHS: ConfigRule = {
+  kind: 'value',
+  expected: 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json", or a list of them',
+  test: value => isCatalogPath(value) || (Array.isArray(value) && value.length > 0 && value.every(isCatalogPath))
+};
 const MISSING: ConfigRule = {
   kind: 'value',
   expected: '"error", "warning" or "ignore"',
@@ -189,7 +195,7 @@ const XAENDAR_CONFIG: ConfigRule = {
     i18n: {
       kind: 'object',
       closed: true,
-      fields: { sourceLocale: LOCALE, locales: { kind: 'record', each: CATALOG_PATH }, source: CATALOG_PATH, missing: MISSING, mode: I18N_MODE, url: I18N_URL }
+      fields: { sourceLocale: LOCALE, locales: { kind: 'record', each: CATALOG_PATHS }, source: CATALOG_PATH, missing: MISSING, mode: I18N_MODE, url: I18N_URL }
     }
   }
 };

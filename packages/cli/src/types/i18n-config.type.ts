@@ -20,10 +20,10 @@ export type I18nConfig = {
    */
   readonly source: string;
   /**
-   * The absolute path of the catalog of each language the project is translated into, by its canonical tag, in the order the
-   * file lists them.
+   * The absolute paths of the catalogs of each language the project is translated into, by its canonical tag, in the order the
+   * file lists them: a message takes the text of the first one that translates it.
    */
-  readonly locales: Readonly<Record<string, string>>;
+  readonly locales: Readonly<Record<string, readonly string[]>>;
   /**
    * What a message with no translation is.
    */

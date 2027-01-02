@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
-import { resolveI18nConfig } from '../utils/i18n-config/i18n-config.utils';
+import { findI18nConfigProblem, resolveI18nConfig } from '../utils/i18n-config/i18n-config.utils';
 import { extractI18n } from '../utils/i18n-extract/i18n-extract.utils';
 
 const SNIPPETS = join(import.meta.dirname, '../../../../src/docs/src/snippets/tools/internationalization');
@@ -125,10 +125,17 @@ describe('the Internationalization guide', () => {
     expect(cart.client).not.toContain('Your cart');
   });
 
-  it('compiles the formatters of the page', async () => {
-    const { client, diagnostics } = await compileWith([tools.i18nExtension], snippet('formatters.html'));
+  it('reads the list of catalogs of a variant', () => {
+    const { i18n } = JSON.parse(snippet('variants-xaendar.json')) as { i18n: Parameters<typeof resolveI18nConfig>[0] };
 
-    expect(client).toContain('formatCurrency');
+    expect(findI18nConfigProblem(i18n, root)).toBeUndefined();
+    expect(resolveI18nConfig(i18n, root).locales['pt-BR']).toHaveLength(2);
+  });
+
+  it.each([['formatters.html', 'formatCurrency'], ['relative-date.html', 'formatRelativeDate']])('compiles the formatters of the page (%s)', async (file, formatter) => {
+    const { client, diagnostics } = await compileWith([tools.i18nExtension], snippet(file));
+
+    expect(client).toContain(formatter);
     expect(diagnostics.filter(({ message }) => message.startsWith('[Lexer]') || message.startsWith('[Parser]'))).toEqual([]);
   });
 });

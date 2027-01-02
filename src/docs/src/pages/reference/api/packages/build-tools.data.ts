@@ -181,7 +181,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '  readonly mode?: undefined;',
         '  readonly locale: string;',
         '  readonly catalog?: Readonly<Record<string, string>> | (() => Readonly<Record<string, string>>);',
-        '  readonly file?: string;',
+        '  readonly files?: readonly string[];',
         '  readonly missing?: \'error\' | \'warning\' | \'ignore\';',
         '};'
       ].join('\n'),
@@ -197,9 +197,9 @@ export const BUILD_TOOLS_API: ApiPackage = {
           signature: 'readonly catalog?: Readonly<Record<string, string>> | (() => Readonly<Record<string, string>>)'
         },
         {
-          name: 'file',
+          name: 'files',
           group: 'options',
-          signature: 'readonly file?: string'
+          signature: 'readonly files?: readonly string[]'
         },
         {
           name: 'missing',
@@ -216,7 +216,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
   readonly mode: 'runtime';
   readonly sourceLocale: string;
   readonly catalogs?: I18nRuntimeCatalogs | (() => I18nRuntimeCatalogs);
-  readonly files?: Readonly<Record<string, string>>;
+  readonly files?: Readonly<Record<string, readonly string[]>>;
   readonly url?: 'prefix' | 'none';
   readonly missing?: 'error' | 'warning' | 'ignore';
 };`,
@@ -224,7 +224,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         { name: 'mode', group: 'options', signature: 'readonly mode: \'runtime\'' },
         { name: 'sourceLocale', group: 'options', signature: 'readonly sourceLocale: string' },
         { name: 'catalogs', group: 'options', signature: 'readonly catalogs?: I18nRuntimeCatalogs | (() => I18nRuntimeCatalogs)' },
-        { name: 'files', group: 'options', signature: 'readonly files?: Readonly<Record<string, string>>' },
+        { name: 'files', group: 'options', signature: 'readonly files?: Readonly<Record<string, readonly string[]>>' },
         { name: 'url', group: 'options', signature: 'readonly url?: \'prefix\' | \'none\'' },
         { name: 'missing', group: 'options', signature: 'readonly missing?: \'error\' | \'warning\' | \'ignore\'' }
       ],

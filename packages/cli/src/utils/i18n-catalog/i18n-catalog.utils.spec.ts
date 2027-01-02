@@ -131,6 +131,7 @@ describe('checkLocale()', () => {
 
     expect(report).toEqual({
       translated: 1,
+      inherited: 0,
       missing: 2,
       invalid: 1,
       unused: ['old'],

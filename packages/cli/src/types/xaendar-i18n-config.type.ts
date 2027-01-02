@@ -13,9 +13,11 @@ export type XaendarI18nConfig = {
   sourceLocale: string;
   /**
    * The languages the project is translated into, keyed by their tag: the path of the JSON catalog holding the translations
-   * of each one (`{ "it": "locale/messages.it.json" }`), each different from the source language and from the others.
+   * of each one (`{ "it": "locale/messages.it.json" }`), each different from the source language and from the others. A list of
+   * paths for a language that takes from other files what its own does not translate
+   * (`{ "pt-BR": ["locale/messages.pt-BR.json", "locale/messages.pt.json"] }`): its own file is the first.
    */
-  locales?: Record<string, string>;
+  locales?: Record<string, string | readonly string[]>;
   /**
    * The path of the JSON catalog `xd extract-i18n` writes with the messages of the project, `locale/messages.<sourceLocale>.json`
    * by default.

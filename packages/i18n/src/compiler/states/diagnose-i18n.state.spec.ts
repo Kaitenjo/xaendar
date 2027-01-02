@@ -79,6 +79,16 @@ describe('diagnoseI18n', () => {
     expect(diagnose(template, SECTION, { 'it.json': '[]' })).toEqual([]);
   });
 
+  it('reads every file of a language: a message another file translates is not missing, and its error is one', () => {
+    const template = '<h1 i18n="@@a">Hello</h1>';
+    const section = { ...SECTION, locales: { it: 'locale/it.json', 'it-CH': ['locale/ch.json', 'locale/it.json'] } };
+
+    expect(diagnose(template, section, { 'it.json': { a: 'Ciao' }, 'ch.json': { a: '' } })).toEqual([]);
+    expect(diagnose(template, section, { 'it.json': {}, 'ch.json': {} }).map(({ message }) => message)).toEqual(['No translation of "a" in it, it-CH: Hello']);
+    expect(diagnose(template, section, { 'it.json': {} }).map(({ message }) => message)).toEqual(['No translation of "a" in it: Hello']);
+    expect(diagnose(template, section, { 'it.json': { a: 'Ciao {name}' }, 'ch.json': {} })).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringContaining('in it is not valid') })]);
+  });
+
   it('says nothing about the translations without an i18n section, or with one that is not right', () => {
     const template = '<h1 i18n="@@a">Hello</h1>';
 

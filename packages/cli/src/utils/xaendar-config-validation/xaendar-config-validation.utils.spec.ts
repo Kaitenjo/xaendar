@@ -19,7 +19,7 @@ describe('validateXaendarConfig()', () => {
       ssr: { entry: 'src/entry-server', prerender: [], origin: 'https://example.com', sitemap: 'https://example.com', redirects: '_redirects', csp: "default-src 'self'", outDir: 'dist/server', staticComponents: true },
       libs: { '@acme/ui': { root: 'libraries/ui', entry: 'src/index.ts', entries: { './testing': 'src/testing/index.ts' }, outDir: 'dist/ui', ssr: true, customElements: [], strictEvents: true, wrappers: ['angular', 'vue'] } },
       generate: { components: { style: 'scss' } },
-      i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json', 'pt-BR': 'locale/messages.pt.json' }, source: 'locale/messages.json', missing: 'error' }
+      i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json', 'pt-BR': ['locale/messages.pt-BR.json', 'locale/messages.pt.json'] }, source: 'locale/messages.json', missing: 'error' }
     };
 
     expect(validateXaendarConfig(config, PATH)).toBe(config);
@@ -82,8 +82,10 @@ describe('validateXaendarConfig()', () => {
     [{ i18n: { sourceLocale: 'en_US' } }, 'Invalid i18n.sourceLocale', 'a BCP 47 language tag, as "en" or "pt-BR"'],
     [{ i18n: { sourceLocale: 1 } }, 'Invalid i18n.sourceLocale', 'a BCP 47 language tag, as "en" or "pt-BR"'],
     [{ i18n: { sourceLocale: 'en', locales: ['it'] } }, 'Invalid i18n.locales', 'an object'],
-    [{ i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it' } } }, 'Invalid i18n.locales["it"]', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json"'],
-    [{ i18n: { sourceLocale: 'en', locales: { it: '.json' } } }, 'Invalid i18n.locales["it"]', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json"'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it' } } }, 'Invalid i18n.locales["it"]', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json", or a list of them'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: '.json' } } }, 'Invalid i18n.locales["it"]', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json", or a list of them'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: [] } } }, 'Invalid i18n.locales["it"]', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json", or a list of them'],
+    [{ i18n: { sourceLocale: 'en', locales: { it: ['a.json', 1] } } }, 'Invalid i18n.locales["it"]', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json", or a list of them'],
     [{ i18n: { sourceLocale: 'en', source: 4 } }, 'Invalid i18n.source', 'the path of a JSON file relative to the folder of xaendar.json, as "locale/messages.it.json"'],
     [{ i18n: { sourceLocale: 'en', missing: 'warn' } }, 'Invalid i18n.missing', '"error", "warning" or "ignore"'],
     [{ i18n: { sourceLocale: 'en', other: 1 } }, 'Invalid i18n.other', 'one of sourceLocale, locales, source, missing, mode, url'],

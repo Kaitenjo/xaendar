@@ -1,7 +1,7 @@
 import { escapeMarkdown, toCodeBlock, toCodeSpan } from '@xaendar/internals';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import type { ProjectI18n } from '../../types/project-i18n.type';
-import { readCatalogFile } from '../catalog-file/catalog-file.utils';
+import { findTranslatingCatalog, readLocaleCatalogs } from '../locale-catalogs/locale-catalogs.utils';
 
 /**
  * What each kind of message is, as the hover says it.
@@ -17,8 +17,8 @@ const KINDS: Readonly<Record<I18nMessage['kind'], string>> = {
 /**
  * Describes a message in markdown, for the hover: its id, its text in the format of the catalogs, its meaning and its
  * description, the placeholders it holds and, when the project translates its messages, the translation of each language.
- * The translations are read from the catalog files (see `readCatalogFile`, cached by the time of the file): a language whose
- * file cannot be read is left out.
+ * The translations are read from the catalog files (see `readCatalogFile`, cached by the time of the file): a language with no
+ * translation and a file that cannot be read is left out.
  *
  * @example
  * describeMessage(message, project);
@@ -58,18 +58,19 @@ export function describeMessage(message: I18nMessage, project: ProjectI18n | und
 }
 
 /**
- * Lists the translation of a message in each language of the project whose catalog can be read.
+ * Lists the translation of a message in each language of the project. A language with none is left out when one of its
+ * catalogs cannot be read, which may hold it.
  *
  * @param message - The message.
  * @param project - The internationalization of the project.
- * @returns The markdown, `undefined` when no catalog can be read.
+ * @returns The markdown, `undefined` when there is no language to tell about.
  */
 function describeTranslations({ id }: I18nMessage, { locales }: ProjectI18n): string | undefined {
   const rows = new Array<string>();
-  for (const [locale, path] of Object.entries(locales)) {
-    const catalog = readCatalogFile(path);
-    if (catalog) {
-      const translation = catalog.entries.get(id);
+  for (const [locale, paths] of Object.entries(locales)) {
+    const catalogs = readLocaleCatalogs(paths);
+    const translation = findTranslatingCatalog(catalogs, id)?.entries.get(id);
+    if (translation || catalogs.length === paths.length) {
       rows.push(`| ${cell(locale)} | ${translation ? cell(translation) : '*no translation*'} |`);
     }
   }

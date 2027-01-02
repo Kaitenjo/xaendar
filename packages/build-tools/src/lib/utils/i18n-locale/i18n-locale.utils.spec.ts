@@ -10,11 +10,11 @@ describe('createLocaleState()', () => {
     expect(createLocaleState({ locale: 'en' }).extensionOptions).toStrictEqual({ '@xaendar/i18n': { locale: 'en' } });
   });
 
-  it('follows the file of a catalog, which is read again when it changes, the one before staying when it cannot be', () => {
+  it('follows the files of a catalog, which is read again when one changes, the one before staying when it cannot be', () => {
     const catalog = vi.fn(() => ({ a: 'b' })).mockReturnValueOnce({ a: 'a' });
-    const state = createLocaleState({ locale: 'it', catalog, file: 'locale/it.json' });
+    const state = createLocaleState({ locale: 'it', catalog, files: ['locale/ch.json', 'locale/it.json'] });
 
-    expect([...state.i18nLocale!.files]).toEqual([resolve('locale/it.json').replaceAll('\\', '/')]);
+    expect([...state.i18nLocale!.files]).toEqual(['locale/ch.json', 'locale/it.json'].map(file => resolve(file).replaceAll('\\', '/')));
     expect(state.extensionOptions).toStrictEqual({ '@xaendar/i18n': { locale: 'it', catalog: { a: 'a' } } });
 
     reloadLocaleCatalog(state);

@@ -5,7 +5,7 @@ import { resolvePosixPath } from '../path/path.utils';
 
 /**
  * Prepares a build in one locale: reads its catalog and gives it to the compiler extension with the other options, and, when
- * the option names the file of the catalog, what the dev server follows.
+ * the option names the files of the catalog, what the dev server follows.
  *
  * @param i18n - The `i18n` option of the plugin.
  * @returns The part of the state of the plugin it sets.
@@ -14,13 +14,13 @@ import { resolvePosixPath } from '../path/path.utils';
 export function createLocaleState(i18n: I18nBuildOptions): Pick<XaendarPluginState, 'i18n' | 'i18nLocale' | 'extensionOptions'> {
   return {
     i18n,
-    i18nLocale: i18n.file === undefined ? undefined : { files: new Set([resolvePosixPath(i18n.file)]), messageModules: new Set() },
+    i18nLocale: i18n.files && { files: new Set(i18n.files.map(file => resolvePosixPath(file))), messageModules: new Set() },
     extensionOptions: toExtensionOptions(i18n)
   };
 }
 
 /**
- * Reads the catalog of a build in one locale again, once its file changed in the dev server.
+ * Reads the catalog of a build in one locale again, once one of its files changed in the dev server.
  *
  * @param state - The shared plugin state, whose `extensionOptions` are set.
  * @throws What the function reading the catalog throws: the one read before stays.

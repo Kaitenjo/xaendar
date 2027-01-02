@@ -92,7 +92,7 @@ describe('startCommand()', () => {
       expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, {
         locale: 'it',
         catalog: expect.any(Function),
-        file: expect.stringMatching(/locale[\\/]messages\.it\.json$/),
+        files: [expect.stringMatching(/locale[\\/]messages\.it\.json$/)],
         missing: 'error'
       }, true);
       const { catalog } = vi.mocked(createPlugins).mock.calls[0][1] as { readonly catalog: () => unknown };

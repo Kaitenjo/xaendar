@@ -27,9 +27,9 @@ export type I18nRuntimeOptions = {
    */
   readonly catalogs?: I18nRuntimeCatalogs | (() => I18nRuntimeCatalogs);
   /**
-   * The file each catalog is read from, by locale: the errors name it, and the dev server follows it.
+   * The files each catalog is read from, by locale: the errors name them, and the dev server follows them.
    */
-  readonly files?: Readonly<Record<string, string>>;
+  readonly files?: Readonly<Record<string, readonly string[]>>;
   /**
    * Where the locale of a page is read: `'prefix'`, the first segment of its path below the `base` of Vite (`/it/about`),
    * each locale then having its `index.html` and its `<base href>`; `'none'`, the same URLs for every locale and one

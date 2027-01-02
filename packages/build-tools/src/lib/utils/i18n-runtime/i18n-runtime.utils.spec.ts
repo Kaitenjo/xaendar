@@ -48,14 +48,14 @@ async function start(options: Partial<I18nRuntimeOptions>, project = 'app') {
 
 describe('startI18nRuntime()', () => {
   it('compiles the catalogs, and gives the extension the ones the application loads', async () => {
-    const { i18nRuntime, extensionOptions } = await start({ catalogs: { 'pt-br': { hi: 'Olá, {name}' }, it: JSON.parse('{ "__proto__": "Ciao" }') as Record<string, string> }, files: { it: join(root, 'app', 'it.json') }, missing: 'error' });
+    const { i18nRuntime, extensionOptions } = await start({ catalogs: { 'pt-br': { hi: 'Olá, {name}' }, it: JSON.parse('{ "__proto__": "Ciao" }') as Record<string, string> }, files: { it: [join(root, 'app', 'it.json')], 'pt-br': [join(root, 'app', 'br.json'), join(root, 'app', 'it.json')] }, missing: 'error' });
     const names = (extensionOptions as Record<string, { readonly names: Readonly<Record<string, string>> }>)['@xaendar/i18n'].names;
 
     expect(i18nRuntime!.sourceLocale).toBe('en');
     expect(i18nRuntime!.locales).toEqual(['en', 'pt-BR', 'it']);
     expect([...i18nRuntime!.catalogs]).toEqual([['pt-BR', `{"${names.hi}":["Olá, ",["name"]]}`], ['it', `{"${Object.entries(names)[0][1]}":"Ciao"}`]]);
     expect(Object.keys(names)).toEqual(['__proto__', 'hi']);
-    expect([...i18nRuntime!.files]).toEqual([join(root, 'app', 'it.json').replaceAll('\\', '/')]);
+    expect([...i18nRuntime!.files]).toEqual(['it.json', 'br.json'].map(file => join(root, 'app', file).replaceAll('\\', '/')));
     expect(extensionOptions).toEqual({ other: 1, '@xaendar/i18n': { mode: 'runtime', sourceLocale: 'en', catalogs: { 'pt-BR': { hi: 'Olá, {name}' }, it: expect.any(Object) }, names, missing: 'error' } });
   });
 
@@ -67,8 +67,8 @@ describe('startI18nRuntime()', () => {
     expect(i18nRuntime!.files.size).toBe(0);
   });
 
-  it('fails for a catalog that cannot be compiled, naming its file, or its locale without one', async () => {
-    await expect(start({ catalogs: { it: { hi: 'Ciao {' } }, files: { fr: 'fr.json', it: resolve('locale/it.json') } })).rejects.toThrow(/^Cannot read locale\/it\.json: .*hi/s);
+  it('fails for a catalog that cannot be compiled, naming its files, or its locale without one', async () => {
+    await expect(start({ catalogs: { it: { hi: 'Ciao {' } }, files: { fr: ['fr.json'], it: [resolve('locale/ch.json'), 'locale/it.json'] } })).rejects.toThrow(/^Cannot read locale\/ch\.json, locale\/it\.json: .*hi/s);
     await expect(start({ catalogs: { it: { hi: 'Ciao {' } } })).rejects.toThrow('Cannot read the catalog of it: ');
     await expect(start({ catalogs: { it: { hi: 'Ciao {' } } })).rejects.toBeInstanceOf(XaendarPluginError);
   });

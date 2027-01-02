@@ -203,6 +203,46 @@ describe('extractI18n()', () => {
     expect(existsSync(`${dir}/locale/fr/messages.fr.json`)).toBe(false);
   });
 
+  it('takes the messages a language does not translate from its other files, checking each file once', async () => {
+    const dir = createProject({
+      'locale/mx.json': JSON.stringify({ bye: '', old: 'Viejo' }),
+      'locale/ar.json': JSON.stringify({ bye: 'Chau' }),
+      'locale/419.json': JSON.stringify({ bye: 'Adiós', 'home.title': 'Hola, {name}!', gone: 'Nada' })
+    });
+    const locales = { 'es-MX': ['locale/mx.json', 'locale/419.json'], 'es-AR': ['locale/ar.json', 'locale/419.json'] };
+
+    expect(await run(dir, { locales }, { format: 'xliff', clean: true })).toBe(false);
+
+    expect(error.mock.calls.map(([line]) => line as string).filter(line => line.startsWith('locale/'))).toEqual([
+      expect.stringMatching(/^locale\/419\.json:1: error: The translation of "home\.title" is not valid/),
+      expect.stringMatching(/^locale\/419\.json:1: error: The translation of "home\.title" is not valid/)
+    ]);
+    expect(warn.mock.calls.filter(([line]) => (line as string).includes('No translation'))).toHaveLength(2);
+    expect(log.mock.calls.map(([line]) => line)).toEqual(expect.arrayContaining([
+      'es-MX: 0 translated, 2 from other files, 1 missing, 0 invalid, 1 unused',
+      'es-AR: 1 translated, 1 from other files, 1 missing, 0 invalid, 0 unused',
+      'locale/419.json: 1 translated, 1 invalid, 1 unused',
+      'Wrote locale/mx.json',
+      'Wrote locale/419.json'
+    ]));
+    expect(JSON.parse(read(dir, 'locale/419.json'))).toEqual({ bye: 'Adiós', 'home.title': 'Hola, {name}!' });
+    // The translators are not given the texts of the other files, which the import would copy into the one of the language
+    expect(read(dir, 'locale/mx.xlf')).not.toContain('Adiós');
+    expect(existsSync(`${dir}/locale/419.xlf`)).toBe(false);
+  });
+
+  it('checks a file that is the one of another language with that language only', async () => {
+    const dir = createProject({ 'locale/pt.json': JSON.stringify({ bye: 'Tchau', gone: 'Nada' }) });
+
+    expect(await run(dir, { locales: { pt: 'locale/pt.json', 'pt-BR': ['locale/br.json', 'locale/pt.json'] }, missing: 'ignore' })).toBe(true);
+
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('"gone" is no longer a message'));
+    expect(log.mock.calls.slice(-2).map(([line]) => line)).toEqual([
+      'pt: 1 translated, 2 missing, 0 invalid, 1 unused',
+      'pt-BR: 0 translated, 1 from other files, 2 missing, 0 invalid, 0 unused'
+    ]);
+  });
+
   it('writes nothing with --check, and fails when a file is not what the extraction writes', async () => {
     const dir = createProject({ 'locale/messages.en.json': '{}\n' });
 

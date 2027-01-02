@@ -53,7 +53,7 @@ function createConfig(extra: Partial<I18nConfig> = {}): I18nConfig {
     dir: projectDir,
     sourceLocale: 'en',
     source: join(projectDir, 'locale/messages.en.json'),
-    locales: { it: join(projectDir, 'locale/messages.it.json'), fr: join(projectDir, 'locale/messages.fr.json') },
+    locales: { it: [join(projectDir, 'locale/messages.it.json')], fr: [join(projectDir, 'locale/messages.fr.json')] },
     missing: 'warning',
     mode: 'build',
     url: 'prefix',
@@ -183,12 +183,12 @@ describe('planLocaleBuilds()', () => {
 });
 
 describe('toRuntimeOptions()', () => {
-  it('gives every language with its file, reading the catalogs each time they are asked for', async () => {
+  it('gives every language with its files, reading the catalogs each time they are asked for', async () => {
     configure({ name: 'app' });
     const it = join(projectDir, 'locale/messages.it.json');
-    const options = toRuntimeOptions(createConfig({ mode: 'runtime', url: 'none', missing: 'error', locales: { it } }));
+    const options = toRuntimeOptions(createConfig({ mode: 'runtime', url: 'none', missing: 'error', locales: { it: [it] } }));
 
-    expect(options).toEqual({ mode: 'runtime', sourceLocale: 'en', catalogs: expect.any(Function), files: { it }, url: 'none', missing: 'error' });
+    expect(options).toEqual({ mode: 'runtime', sourceLocale: 'en', catalogs: expect.any(Function), files: { it: [it] }, url: 'none', missing: 'error' });
     const { catalogs } = options as { catalogs: () => unknown };
     expect(catalogs()).toEqual({ it: { title: 'Ciao' } });
 
@@ -197,6 +197,17 @@ describe('toRuntimeOptions()', () => {
 
     writeFileSync(it, '{');
     expect(() => catalogs()).toThrow(/^Cannot read locale\/messages\.it\.json/);
+  });
+
+  it('gives a language with several files each text of the first one that has it', () => {
+    configure({ name: 'app' });
+    const it = join(projectDir, 'locale/messages.it.json');
+    const swiss = join(projectDir, 'locale/messages.it-CH.json');
+    writeFileSync(it, '{ "title": "Ciao", "bye": "Addio", "empty": "" }');
+    writeFileSync(swiss, '{ "title": "Salve", "bye": "", "own": "Natel" }');
+    const { catalogs } = toRuntimeOptions(createConfig({ mode: 'runtime', locales: { 'it-CH': [swiss, it] } })) as { catalogs: () => unknown };
+
+    expect(catalogs()).toEqual({ 'it-CH': { title: 'Salve', bye: 'Addio', own: 'Natel', empty: '' } });
   });
 });
 
@@ -287,7 +298,7 @@ describe('readLocaleOptions()', () => {
 
     expect(readLocaleOptions()).toEqual({ locale: 'en', missing: 'warning' });
     const options = readLocaleOptions('it') as { readonly catalog: () => unknown };
-    expect(options).toEqual({ locale: 'it', catalog: expect.any(Function), file: expect.stringContaining('locale/messages.it.json'), missing: 'warning' });
+    expect(options).toEqual({ locale: 'it', catalog: expect.any(Function), files: [expect.stringContaining('locale/messages.it.json')], missing: 'warning' });
     expect(options.catalog()).toEqual({ title: 'Ciao' });
     expect(() => readLocaleOptions('de')).toThrow(/is not a language of the project/);
   });

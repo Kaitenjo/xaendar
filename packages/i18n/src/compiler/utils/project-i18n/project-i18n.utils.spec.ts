@@ -28,7 +28,7 @@ describe('readProjectI18n', () => {
     expect(project).toEqual({
       sourceLocale: 'en-US',
       source: join(dir, 'locale', 'messages.en-US.json'),
-      locales: { 'pt-BR': join(dir, 'locale', 'pt.json'), it: join(dir, 'locale', 'it.json') },
+      locales: { 'pt-BR': [join(dir, 'locale', 'pt.json')], it: [join(dir, 'locale', 'it.json')] },
       missing: 'warning',
       mode: 'build',
       url: 'prefix'
@@ -74,6 +74,8 @@ describe('readProjectI18n', () => {
     ['the source language among the translated ones', { i18n: { sourceLocale: 'en', locales: { EN: 'locale/en.json' } } }],
     ['a language twice', { i18n: { sourceLocale: 'en', locales: { it: 'locale/a.json', IT: 'locale/b.json' } } }],
     ['a catalog that is no JSON file', { i18n: { sourceLocale: 'en', locales: { it: 'locale/it' } } }],
+    ['a language with no file', { i18n: { sourceLocale: 'en', locales: { it: [] } } }],
+    ['a file twice in a language', { i18n: { sourceLocale: 'en', locales: { it: ['locale/a.json', 'locale/a.json'] } } }],
     ['a file two catalogs share', { i18n: { sourceLocale: 'en', locales: { it: 'locale/a.json', de: 'locale/a.json' } } }],
     ['the file of the source catalog for a language', { i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.en.json' } } }]
   ])('gives nothing for %s', (_name, config) => {

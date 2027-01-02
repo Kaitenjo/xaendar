@@ -13,6 +13,10 @@ export type LocaleReport = {
    */
   translated: number;
   /**
+   * How many messages are translated by another catalog of the language.
+   */
+  inherited: number;
+  /**
    * How many messages have no translation, whether `missing` makes it a problem or not.
    */
   missing: number;

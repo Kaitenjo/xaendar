@@ -38,10 +38,20 @@ export function isCatalogPath(value: unknown): value is string {
 }
 
 /**
+ * Gives the catalogs of a language as a list.
+ *
+ * @param written - The path of its catalog, or the list of them, as `locales` holds it.
+ * @returns The paths, the one of the language first.
+ */
+function toPaths(written: string | readonly string[]): readonly string[] {
+  return typeof written === 'string' ? [written] : written;
+}
+
+/**
  * Looks for what is wrong in the `i18n` section of a `xaendar.json` whose fields hold values of their types (see
  * `validateXaendarConfig`): a tag that is not valid, the source language among the translated ones, a language twice
- * (`it` and `IT` are one), a path outside of the folder of the project, a file two catalogs share, a `url` without the mode
- * `runtime`, the only one that reads it.
+ * (`it` and `IT` are one), a path outside of the folder of the project, two languages with the same first file, a list
+ * naming a file twice or the source catalog, a `url` without the mode `runtime`, the only one that reads it.
  *
  * @param i18n - The section.
  * @param dir - The folder of the file.
@@ -62,7 +72,7 @@ export function findI18nConfigProblem(i18n: XaendarI18nConfig, dir: string): { f
   const seen = new Map<string, string>();
   const entries = Object.entries(i18n.locales ?? {});
   for (let i = 0; i < entries.length; i++) {
-    const [tag, path] = entries[i];
+    const [tag, written] = entries[i];
     const field = `i18n.locales[${JSON.stringify(tag)}]`;
     const locale = canonicalizeLocale(tag);
     if (locale === undefined) {
@@ -77,13 +87,21 @@ export function findI18nConfigProblem(i18n: XaendarI18nConfig, dir: string): { f
       return { field, expected: `a language written once, "${locale}" is also ${seen.get(locale)}` };
     }
 
-    if (isAbsolute(path) || !isInside(resolve(dir, path), dir)) {
-      return { field, expected: `a path inside the folder of the project, as "locale/messages.${locale}.json", not "${path}"` };
+    const paths = toPaths(written);
+    const outside = paths.find(path => isAbsolute(path) || !isInside(resolve(dir, path), dir));
+    if (outside !== undefined) {
+      return { field, expected: `a path inside the folder of the project, as "locale/messages.${locale}.json", not "${outside}"` };
     }
 
-    const file = resolve(dir, path);
+    const [file, ...others] = paths.map(path => resolve(dir, path));
     if (files.has(file)) {
-      return { field, expected: `a file of its own, "${path}" is the one of ${files.get(file)}` };
+      return { field, expected: `a ${others.length ? 'first ' : ''}file of its own, "${paths[0]}" is the one of ${files.get(file)}` };
+    }
+
+    // The files after the first may be shared by other languages, or be the first of one
+    const wrong = others.findIndex((other, index) => other === resolve(dir, source) || other === file || others.indexOf(other) !== index);
+    if (wrong !== -1) {
+      return { field, expected: `a list of files each written once, without the one of i18n.source, not "${paths[wrong + 1]}"` };
     }
 
     seen.set(locale, field);
@@ -103,9 +121,9 @@ export function findI18nConfigProblem(i18n: XaendarI18nConfig, dir: string): { f
  */
 export function resolveI18nConfig(i18n: XaendarI18nConfig, dir: string): I18nConfig {
   const sourceLocale = canonicalizeLocale(i18n.sourceLocale)!;
-  const locales: Record<string, string> = {};
-  for (const [tag, path] of Object.entries(i18n.locales ?? {})) {
-    locales[canonicalizeLocale(tag)!] = resolve(dir, path);
+  const locales: Record<string, readonly string[]> = {};
+  for (const [tag, written] of Object.entries(i18n.locales ?? {})) {
+    locales[canonicalizeLocale(tag)!] = toPaths(written).map(path => resolve(dir, path));
   }
 
   return {

@@ -108,6 +108,27 @@ export function readCatalog(path: string, dir: string): { entries: Map<string, s
 }
 
 /**
+ * Reads the translations of a language from its catalogs: for each message, the first text that is not empty.
+ *
+ * @param paths - The absolute paths of the files of the language, its own first.
+ * @param dir - The folder of the project.
+ * @returns The translations, by id of message.
+ * @throws An {@link I18nCommandError} when a file cannot be read (see {@link readCatalog}).
+ */
+export function readTranslations(paths: readonly string[], dir: string): Record<string, string> {
+  const translations = new Map<string, string>();
+  for (let i = 0; i < paths.length; i++) {
+    for (const [id, text] of readCatalog(paths[i], dir).entries) {
+      if (!translations.get(id)) {
+        translations.set(id, text);
+      }
+    }
+  }
+
+  return Object.fromEntries(translations);
+}
+
+/**
  * Finds the line of the key of a message in the text of a catalog.
  *
  * @param text - The text of the file.
@@ -142,14 +163,20 @@ export function findKeyLine(text: string, id: string): number | undefined {
  * @param text - The text of the file, which the lines of the problems are read from.
  * @param missing - What a message with no translation is.
  * @param tools - The tools of the messages.
+ * @param inherited - The ids the other catalogs of the language translate, which are not missing here.
  * @returns The problems, and the counts.
  */
-export function checkLocale(source: ReadonlyMap<string, CatalogEntry>, libraryIds: ReadonlySet<string>, catalog: ReadonlyMap<string, string>, file: string, text: string, missing: I18nMissing, tools: I18nTools): LocaleReport {
+export function checkLocale(source: ReadonlyMap<string, CatalogEntry>, libraryIds: ReadonlySet<string>, catalog: ReadonlyMap<string, string>, file: string, text: string, missing: I18nMissing, tools: I18nTools, inherited: ReadonlySet<string> = new Set()): LocaleReport {
   const problems = new Array<I18nProblem>();
-  const report = { problems, translated: 0, missing: 0, invalid: 0, unused: new Array<string>() };
+  const report = { problems, translated: 0, inherited: 0, missing: 0, invalid: 0, unused: new Array<string>() };
   for (const [id, { text: message }] of source) {
     const translation = catalog.get(id);
     if (!translation) {
+      if (inherited.has(id)) {
+        report.inherited++;
+        continue;
+      }
+
       report.missing++;
       if (missing !== 'ignore') {
         problems.push({ file, severity: missing === 'error' ? 'error' : 'warning', message: `No translation of "${id}": ${message}` });

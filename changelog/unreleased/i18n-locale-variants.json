@@ -1,0 +1,11 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli",
+    "build-tools",
+    "i18n",
+    "claude-plugin"
+  ],
+  "en": "A language in `i18n.locales` of `xaendar.json` can have a list of catalogs, `\"pt-BR\": [\"locale/messages.pt-BR.json\", \"locale/messages.pt.json\"]`: each message takes the text of the first one that translates it, so a variant holds only its differences. `xd extract-i18n` counts the messages taken from the other files and does not report them as missing. The `i18n` option of the Vite plugin takes `files`, a list, in place of `file`.",
+  "it": "Una lingua in `i18n.locales` di `xaendar.json` può avere un elenco di cataloghi, `\"pt-BR\": [\"locale/messages.pt-BR.json\", \"locale/messages.pt.json\"]`: ogni messaggio prende il testo del primo che lo traduce, così una variante contiene solo le sue differenze. `xd extract-i18n` conta i messaggi presi dagli altri file e non li segnala come mancanti. L'opzione `i18n` del plugin di Vite prende `files`, un elenco, al posto di `file`."
+}

@@ -9,8 +9,8 @@ import { describeMessage } from './message-description.utils';
 const root = mkdtempSync(join(tmpdir(), 'xd-message-description-'));
 mkdirSync(join(root, 'locale'));
 writeFileSync(join(root, 'locale', 'it.json'), JSON.stringify({ greeting: 'Ciao, {user_name}! <1>Apri</1>', 'with|bar': 'a|b', ticks: 'a` ![x](http://e.com/x) ``b`', lines: 'a\r\nb\rc', slashes: '![x](http://e.com/x)\\| b\\\\|c' }));
-const project: ProjectI18n = { sourceLocale: 'en', source: join(root, 'locale', 'en.json'), locales: { it: join(root, 'locale', 'it.json'), de: join(root, 'locale', 'de.json'), fr: join(root, 'locale', 'fr.json') }, missing: 'warning', mode: 'build', url: 'prefix' };
-writeFileSync(project.locales['fr'], JSON.stringify({}));
+const project: ProjectI18n = { sourceLocale: 'en', source: join(root, 'locale', 'en.json'), locales: { it: [join(root, 'locale', 'it.json')], de: [join(root, 'locale', 'de.json')], fr: [join(root, 'locale', 'fr.json')] }, missing: 'warning', mode: 'build', url: 'prefix' };
+writeFileSync(project.locales['fr'][0], JSON.stringify({}));
 
 const message: I18nMessage = {
   id: 'greeting',
@@ -40,6 +40,19 @@ describe('describeMessage', () => {
       '**Placeholders**\n\n| Placeholder | Stands for |\n| --- | --- |\n| `{user_name}` | `user.name` |\n| `<1>…</1>` | the element `<a>` |',
       '**Translations**\n\n| Language | Translation |\n| --- | --- |\n| `it` | `Ciao, {user_name}! <1>Apri</1>` |\n| `fr` | *no translation* |'
     ].join('\n\n'));
+  });
+
+  it('writes the translation of the first file that has one', () => {
+    const locales = { 'it-CH': [...project.locales['fr'], ...project.locales['it']] };
+
+    expect(describeMessage(message, { ...project, locales })).toContain('| `it-CH` | `Ciao, {user_name}! <1>Apri</1>` |');
+  });
+
+  it('leaves out a language whose translation may be in a file that cannot be read', () => {
+    const [italian, german, french] = [project.locales['it'], project.locales['de'], project.locales['fr']];
+
+    expect(describeMessage(message, { ...project, locales: { 'fr-CH': [...french, ...german] } })).not.toContain('fr-CH');
+    expect(describeMessage(message, { ...project, locales: { 'it-CH': [...italian, ...german] } })).toContain('it-CH');
   });
 
   it('leaves out what the message and the project do not have', () => {

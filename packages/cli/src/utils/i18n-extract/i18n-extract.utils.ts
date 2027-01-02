@@ -5,7 +5,7 @@ import type { I18nProblem } from '../../types/i18n-problem.type';
 import type { I18nTools } from '../../types/i18n-tools.type';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
 import type { XliffUnit } from '@xaendar/i18n/compiler';
-import { buildSourceCatalog, checkLocale, readCatalog, serializeCatalog, toProjectPath } from '../i18n-catalog/i18n-catalog.utils';
+import { buildSourceCatalog, checkLocale, readCatalog, readTranslations, serializeCatalog, toProjectPath } from '../i18n-catalog/i18n-catalog.utils';
 import { extractProjectMessages } from '../i18n-extraction/i18n-extraction.utils';
 import { formatProblem } from '../i18n-problem/i18n-problem.utils';
 
@@ -63,8 +63,8 @@ function syncFile(path: string, content: string, check: boolean): 'unchanged' | 
 
 /**
  * Runs `xd extract-i18n`: extracts the messages of the project into its source catalog, checks the translations of each
- * language and, as asked, exchanges them in XLIFF and removes the ones no longer used. The problems and a summary are printed;
- * nothing is written when a template or a module cannot be read or an id is shared by different messages, since the catalog
+ * language, in each of its catalogs, and, as asked, exchanges them in XLIFF and removes the ones no longer used. The
+ * problems and a summary are printed; nothing is written when a template or a module cannot be read or an id is shared by different messages, since the catalog
  * would miss messages and `clean` remove their translations.
  *
  * @param config - The `i18n` section of the project.
@@ -95,16 +95,19 @@ export async function extractI18n(config: I18nConfig, project: Pick<XaendarConfi
 
     summary.push(`${source.size} messages in ${extraction.templates} templates and ${extraction.modules} modules`);
     report(config.source, serializeCatalog(sourceMessages), 'run xd extract-i18n to update it');
-    for (const [locale, path] of Object.entries(config.locales)) {
-      const file = toProjectPath(dir, path);
-      const { entries, text } = readCatalog(path, dir);
-      const checked = checkLocale(source, extraction.libraryIds, entries, file, text, config.missing, tools);
-      problems.push(...checked.problems);
-      summary.push(`${locale}: ${checked.translated} translated, ${checked.missing} missing, ${checked.invalid} invalid, ${checked.unused.length} unused`);
-      if (options.clean && checked.unused.length) {
-        const kept = new Map([...entries].filter(([id]) => !checked.unused.includes(id)));
-        report(path, serializeCatalog(kept), `it holds ${checked.unused.length} messages the project no longer has, which xd extract-i18n --clean removes`);
+    const clean = (path: string, entries: ReadonlyMap<string, string>, unused: readonly string[]): void => {
+      if (options.clean && unused.length) {
+        const kept = new Map([...entries].filter(([id]) => !unused.includes(id)));
+        report(path, serializeCatalog(kept), `it holds ${unused.length} messages the project no longer has, which xd extract-i18n --clean removes`);
       }
+    };
+    for (const [locale, [path, ...others]] of Object.entries(config.locales)) {
+      const { entries, text } = readCatalog(path, dir);
+      const inherited = new Set(Object.entries(readTranslations(others, dir)).filter(([, translation]) => translation).map(([id]) => id));
+      const checked = checkLocale(source, extraction.libraryIds, entries, toProjectPath(dir, path), text, config.missing, tools, inherited);
+      problems.push(...checked.problems);
+      summary.push(`${locale}: ${checked.translated} translated, ${others.length ? `${checked.inherited} from other files, ` : ''}${checked.missing} missing, ${checked.invalid} invalid, ${checked.unused.length} unused`);
+      clean(path, entries, checked.unused);
 
       if (options.format === 'xliff') {
         const units: XliffUnit[] = [...source].map(([id, entry]) => {
@@ -114,6 +117,18 @@ export async function extractI18n(config: I18nConfig, project: Pick<XaendarConfi
         });
         report(toXliffPath(path), tools.toXliff(units, { sourceLocale: config.sourceLocale, targetLocale: locale, original: sourceFile }), 'run xd extract-i18n --format xliff to update it');
       }
+    }
+
+    // The files that are the one of no language: nothing is missing there, since each language tells what it lacks
+    const own = new Set(Object.values(config.locales).map(([path]) => path));
+    const shared = new Set(Object.values(config.locales).flat().filter(path => !own.has(path)));
+    for (const path of shared) {
+      const file = toProjectPath(dir, path);
+      const { entries, text } = readCatalog(path, dir);
+      const checked = checkLocale(source, extraction.libraryIds, entries, file, text, 'ignore', tools);
+      problems.push(...checked.problems);
+      summary.push(`${file}: ${checked.translated} translated, ${checked.invalid} invalid, ${checked.unused.length} unused`);
+      clean(path, entries, checked.unused);
     }
   }
 

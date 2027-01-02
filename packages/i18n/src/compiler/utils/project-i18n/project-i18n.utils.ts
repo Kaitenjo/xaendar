@@ -38,7 +38,7 @@ const cache = new Map<string, { mtimeMs: number, project: ProjectI18n | undefine
  *
  * @example
  * readProjectI18n('/work/app/src/home/home.xd.component.html');
- * // { sourceLocale: 'en', source: '/work/app/locale/messages.en.json', locales: { it: '/work/app/locale/messages.it.json' }, missing: 'warning', mode: 'build', url: 'prefix' }
+ * // { sourceLocale: 'en', source: '/work/app/locale/messages.en.json', locales: { it: ['/work/app/locale/messages.it.json'] }, missing: 'warning', mode: 'build', url: 'prefix' }
  *
  * @param templatePath - The absolute path of the template.
  * @returns The configuration, `undefined` when no `xaendar.json` holds the template, it has no `i18n` section or the section
@@ -149,21 +149,29 @@ function resolveSection(config: unknown, dir: string): ProjectI18n | undefined {
     return undefined;
   }
 
-  const files = new Set([resolve(dir, source)]);
-  const locales: Record<string, string> = {};
-  for (const [tag, path] of Object.entries(writtenLocales)) {
+  const sourcePath = resolve(dir, source);
+  const files = new Set([sourcePath]);
+  const locales: Record<string, readonly string[]> = {};
+  for (const [tag, written] of Object.entries(writtenLocales)) {
     const locale = canonicalize(tag);
-    if (locale === undefined || locale === sourceLocale || Object.hasOwn(locales, locale) || !isCatalogPath(dir, path) || files.has(resolve(dir, path))) {
+    const paths: unknown[] = Array.isArray(written) ? written : [written];
+    if (locale === undefined || locale === sourceLocale || Object.hasOwn(locales, locale) || !paths.length || !paths.every(path => isCatalogPath(dir, path))) {
       return undefined;
     }
 
-    files.add(resolve(dir, path));
-    locales[locale] = resolve(dir, path);
+    // The first file is the one of the language, the others may be shared
+    const catalogs = paths.map(path => resolve(dir, path));
+    if (files.has(catalogs[0]) || catalogs.includes(sourcePath) || new Set(catalogs).size !== catalogs.length) {
+      return undefined;
+    }
+
+    files.add(catalogs[0]);
+    locales[locale] = catalogs;
   }
 
   return {
     sourceLocale,
-    source: resolve(dir, source),
+    source: sourcePath,
     locales,
     missing: missing as ProjectI18n['missing'],
     mode: mode as ProjectI18n['mode'],

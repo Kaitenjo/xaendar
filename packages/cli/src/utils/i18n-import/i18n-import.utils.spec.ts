@@ -82,6 +82,14 @@ describe('importI18n()', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('writes the first file of a language that has several', () => {
+    const dir = createProject({ 'locale/pt.json': '{ "bye": "Tchau" }' });
+
+    expect(run(dir, [xliff(dir, 'br.xlf', { bye: 'Falou' }, 'pt-BR')], {}, { locales: { 'pt-BR': ['locale/br.json', 'locale/pt.json'] } })).toBe(true);
+    expect(JSON.parse(readFileSync(`${dir}/locale/br.json`, 'utf-8'))).toEqual({ bye: 'Falou' });
+    expect(readFileSync(`${dir}/locale/pt.json`, 'utf-8')).toBe('{ "bye": "Tchau" }');
+  });
+
   it('creates the catalog of a language that has none, in a folder that does not exist', () => {
     const dir = createProject();
     const file = xliff(dir, 'pt.xlf', { bye: 'Tchau' }, 'pt-br');

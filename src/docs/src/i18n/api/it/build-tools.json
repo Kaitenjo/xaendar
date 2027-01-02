@@ -54,8 +54,8 @@
     "description": "<p>Una build è una lingua: l’estensione del compilatore di <code>@xaendar/i18n</code> scrive ogni messaggio segnato come lo traduce il catalogo. Una traduzione viene controllata rispetto al suo messaggio (i segnaposto e gli elementi che scrive, i rami di un plurale o di un select), e una non valida fa sempre fallire la build.</p>",
     "members": {
       "locale": "<p>La lingua della build, un tag BCP 47 come <code>it</code> o <code>pt-BR</code>. I blocchi <code>@plural</code> scelgono in essa la categoria plurale di un numero, qualunque cosa contenga il signal <code>locale</code>.</p>",
-      "catalog": "<p>Le traduzioni, per id del messaggio, nel formato dei cataloghi (<code>{ greeting: 'Ciao, {name}!' }</code>). Senza di esso i template mantengono i loro testi e nessun messaggio risulta mancante. Una funzione viene richiamata quando <code>file</code> cambia nel dev server.</p>",
-      "file": "<p>Il file del catalogo, che il dev server osserva: una modifica ricarica la pagina.</p>",
+      "catalog": "<p>Le traduzioni, per id del messaggio, nel formato dei cataloghi (<code>{ greeting: 'Ciao, {name}!' }</code>). Senza di esso i template mantengono i loro testi e nessun messaggio risulta mancante. Una funzione viene richiamata quando uno dei <code>files</code> cambia nel dev server.</p>",
+      "files": "<p>I file del catalogo, che il dev server osserva: una modifica ricarica la pagina.</p>",
       "missing": "<p>Cosa fa un messaggio senza traduzione (o con una vuota): <code>'error'</code> fa fallire la build, <code>'warning'</code> ne mantiene il testo e avvisa una volta, con il template e la posizione, <code>'ignore'</code> lo mantiene in silenzio. Per default <code>'warning'</code>.</p>"
     }
   },
@@ -66,7 +66,7 @@
       "mode": "<p><code>'runtime'</code>, che distingue queste opzioni da quelle di una build in una lingua.</p>",
       "sourceLocale": "<p>La lingua in cui sono scritti i messaggi, i cui testi restano nel codice.</p>",
       "catalogs": "<p>Le traduzioni di ogni altra lingua, per id. Una funzione viene richiamata quando uno dei <code>files</code> cambia nel dev server. Senza, l’applicazione parla solo la lingua di partenza.</p>",
-      "files": "<p>Il file di ogni catalogo, per lingua: gli errori lo nominano e il dev server lo osserva.</p>",
+      "files": "<p>I file di ogni catalogo, per lingua: gli errori li nominano e il dev server li osserva.</p>",
       "url": "<p><code>'prefix'</code>, il default: il primo segmento del percorso dice la lingua, e ognuna ha il suo <code>index.html</code> con il suo <code>&lt;base href&gt;</code>; serve un <code>base</code> di Vite che sia un percorso o un URL. <code>'none'</code>: gli stessi URL e un solo <code>index.html</code> per tutte le lingue.</p>",
       "missing": "<p>Cosa fa un messaggio senza traduzione: <code>'error'</code>, <code>'warning'</code>, il default, o <code>'ignore'</code>.</p>"
     }

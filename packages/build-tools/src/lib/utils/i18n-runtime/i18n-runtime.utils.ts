@@ -31,20 +31,20 @@ type CatalogCompiler = {
  * @param options - The `i18n` option of the plugin.
  * @param dir - The folder `@xaendar/i18n` is found from.
  * @throws A {@link XaendarPluginError} when a locale is no language tag, the package compiles no catalog, or a catalog cannot
- *   be read or compiled, naming its file.
+ *   be read or compiled, naming its files.
  */
 export async function startI18nRuntime(state: Pick<XaendarPluginState, 'extensionOptions' | 'i18nRuntime'>, options: I18nRuntimeOptions, dir: string): Promise<void> {
   const sourceLocale = toTag(options.sourceLocale);
   const { compileCatalog, nameMessages } = await loadCatalogCompiler(dir);
   const catalogs = readCatalogs(options);
-  const files = Object.values(options.files ?? {}).map(file => resolvePosixPath(file));
+  const files = Object.values(options.files ?? {}).flat().map(file => resolvePosixPath(file));
   const runtime: I18nRuntimeState = { options, sourceLocale, locales: [sourceLocale, ...Object.keys(catalogs)], compile: compileCatalog, nameMessages, catalogs: new Map(), files: new Set(files), messageModules: new Set() };
   applyCatalogs(state, runtime, catalogs);
   state.i18nRuntime = runtime;
 }
 
 /**
- * Reads the catalogs again, once the file of one changed in the dev server.
+ * Reads the catalogs again, once a file of one changed in the dev server.
  *
  * @param state - The shared plugin state, whose `extensionOptions` and catalogs are set.
  * @param runtime - The locales.
@@ -89,7 +89,7 @@ export function findPathLocale(bases: Readonly<Record<string, string>>, pathname
  * @param state - The shared plugin state.
  * @param runtime - The locales.
  * @param catalogs - The catalogs, by canonical tag.
- * @throws A {@link XaendarPluginError} naming the file of the catalog that cannot be compiled.
+ * @throws A {@link XaendarPluginError} naming the files of the catalog that cannot be compiled.
  */
 function applyCatalogs(state: Pick<XaendarPluginState, 'extensionOptions'>, runtime: I18nRuntimeState, catalogs: I18nRuntimeCatalogs): void {
   const { options, sourceLocale, compile, nameMessages } = runtime;
@@ -131,11 +131,11 @@ function readCatalogs({ catalogs = {} }: I18nRuntimeOptions): I18nRuntimeCatalog
  *
  * @param options - The option.
  * @param locale - The canonical tag of the locale.
- * @returns Its file, from the working directory, else its locale.
+ * @returns Its files, from the working directory, else its locale.
  */
 function describeCatalog({ files = {} }: I18nRuntimeOptions, locale: string): string {
   const tag = Object.keys(files).find(key => toTag(key) === locale);
-  return tag === undefined ? `the catalog of ${locale}` : toPosixPath(relative(process.cwd(), files[tag]));
+  return tag === undefined ? `the catalog of ${locale}` : files[tag].map(file => toPosixPath(relative(process.cwd(), file))).join(', ');
 }
 
 /**

@@ -214,7 +214,7 @@ describe('readI18nConfig()', () => {
       dir: projectDir,
       sourceLocale: 'en-US',
       source: join(projectDir, 'locale/messages.en-US.json'),
-      locales: { it: join(projectDir, 'locale/messages.it.json'), 'pt-BR': join(projectDir, 'locale/pt.json') },
+      locales: { it: [join(projectDir, 'locale/messages.it.json')], 'pt-BR': [join(projectDir, 'locale/pt.json')] },
       missing: 'warning',
       mode: 'build',
       url: 'prefix'
