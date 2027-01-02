@@ -1,0 +1,13 @@
+<ul>
+  @for (item of items(); track item.id) {
+    <li>
+      <button type="button" (click)="select(item)">{ item.name }</button>
+    </li>
+  }
+</ul>
+<button type="button" aria-label="Close" (click)="close()">
+  <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1 9 9M9 1 1 9" /></svg>
+</button>
+<img src="/team.jpg" alt="The six of us in front of the office" />
+<img src="/wave.svg" alt="" />                            <!-- decorative -->
+<div class="backdrop" role="presentation" (click)="close()"></div>

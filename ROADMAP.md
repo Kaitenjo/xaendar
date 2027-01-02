@@ -800,13 +800,14 @@ version and installs them with its package manager.
 
 - The templates, in the compiler and the language service, so that the build and the editor report them without ESLint:
   a signal or a function left without its call (error), a `{ }` beside a text in an attribute, a listener only reading a
-  signal, `track $index` on rows with a field, a mistyped input or attribute, a syntax of another framework (warnings).
+  signal, `track $index` on rows with a field, a mistyped input or attribute, a syntax of another framework, and what keeps
+  a part of the page from who does not see it or uses the keyboard (warnings).
 - The TypeScript code, in `@xaendar/eslint-plugin`: `no-signal-mutation`, `no-read-after-await`, `no-write-in-computed`,
   `no-self-write`, `no-read-at-creation`, `no-uncalled-signal`, `require-untracked`, `no-unsafe-html`, `no-unsafe-url`,
   `require-owner`, `no-nested-effect`.
 
 Left out on purpose: `@for` without `track` (it tracks the item itself), an effect bringing a signal it reads back into
-its limits, ESLint in the projects of `xd new`. Still missing: accessibility rules for the templates, an item of its own.
+its limits, ESLint in the projects of `xd new`.
 
 ## 17. Storybook and documentation tooling
 

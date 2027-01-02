@@ -145,6 +145,7 @@
       "templates/reusable-templates": "Template e @render",
       "templates/expressions": "Sintassi delle espressioni",
       "templates/svg-mathml": "SVG e MathML",
+      "templates/accessibility": "Accessibilità",
       "directives/overview": "Panoramica",
       "directives/custom": "Direttive custom",
       "directives/structural": "Direttive strutturali",
@@ -5322,6 +5323,39 @@
           "td7": "un signal senza chiamata",
           "td8": "un errore della build: chiamalo"
         }
+      },
+      "accessibility": {
+        "eyebrow": "Template",
+        "title": "Accessibilità",
+        "lead": "La build e l’editor avvisano di quello che tiene una parte di un template lontana da chi usa uno screen reader, o la tastiera al posto del mouse. Sono avvisi: la build non fallisce.",
+        "checked": {
+          "title": "Cosa viene controllato",
+          "p1": "Una lista i cui elementi si scelgono anche da tastiera, un pulsante con la sola immagine, un’immagine descritta e una decorativa, uno sfondo che ripete soltanto il pulsante di chiusura:",
+          "th1": "Segnalato",
+          "th2": "Cosa scrivere",
+          "td1": "<code>alt=\"…\"</code> con quello che l’immagine mostra, o <code>alt=\"\"</code> quando è decorativa. Serve anche a un <code>&lt;area&gt;</code> e a un <code>&lt;input type=\"image\"&gt;</code>",
+          "td2": "<code>title=\"…\"</code> con quello che contiene, o <code>aria-hidden=\"true\"</code> quando non c’è nulla da leggere",
+          "td3": "Un <code>&lt;button&gt;</code> dentro l’elemento. Su un <code>&lt;div&gt;</code> o uno <code>&lt;span&gt;</code>, <code>role=\"presentation\"</code> quando un altro controllo fa lo stesso, come lo sfondo di una finestra che ha il suo pulsante di chiusura",
+          "td4": "L’indirizzo del link, o un <code>&lt;button&gt;</code> per un’azione. <code>href=\"#top\"</code> porta in cima alla pagina",
+          "td5": "Un testo dentro il pulsante o il link, o <code>aria-label=\"…\"</code>",
+          "td6": "Il campo dentro la label, o <code>for=\"…\"</code> con il suo <code>id</code>",
+          "td7": "Il testo del titolo, o nessun titolo",
+          "td8": "<code>tabindex=\"0\"</code>, e gli elementi nell’ordine in cui si leggono",
+          "td9": "Un nome, un valore e un ruolo che ARIA ha: il messaggio suggerisce il più vicino, o elenca i valori",
+          "td10": "L’attributo che il ruolo richiede, qui <code>aria-checked</code>, o l’elemento di HTML che ce l’ha, <code>&lt;input type=\"checkbox\"&gt;</code>"
+        },
+        "meant": {
+          "title": "Quando è voluto",
+          "p1": "Non c’è un’opzione per spegnere questi avvisi: è il template a dire cosa è voluto, accanto a ciò che riguarda. <code>alt=\"\"</code> indica un’immagine decorativa, <code>role=\"presentation\"</code> un clic che un altro controllo ripete, un valore scritto come espressione, <code>tabindex=\"{ 3 }\"</code>, non viene mai controllato, e nemmeno un nome scritto con <code>attr.</code>, <code>attr.aria-nome</code>."
+        },
+        "unsure": {
+          "title": "Cosa non viene controllato",
+          "p1": "Un avviso arriva solo quando il template basta a mostrare l’errore, quindi questi casi restano fuori, e nessun avviso non significa che la pagina sia accessibile:",
+          "li1": "i valori legati, e un attributo scritto in un solo ramo di un binding condizionale, che conta come scritto;",
+          "li2": "i componenti e i custom element, ciò che contengono per quanto riguarda un clic, un link senza indirizzo o una label, e gli elementi con una direttiva, che può aggiungere quello che manca;",
+          "li3": "un pulsante, un link o un titolo che contiene uno <code>&lt;slot&gt;</code>, un <code>@render</code> o un componente, di cui non si conosce il testo;",
+          "li4": "i colori, il contrasto, l’ordine del focus e ciò che la pagina annuncia quando cambia: controllali nel browser, con uno screen reader."
+        }
       }
     },
     "tools": {
@@ -7274,6 +7308,34 @@
     "'click.stop' is not an event of <button>: a listener has no .stop. Write (click), and call $event.stopPropagation() in the method.": {
       "cause": "Un avviso: un modificatore che altri framework danno a un listener (.stop, .prevent, .once, .passive, .capture). Il nome è letto per intero, come quello di un evento che nessuno emette, quindi il metodo non viene mai chiamato.",
       "fix": "Ascolta l’evento senza il modificatore e chiama il metodo di $event, oppure dichiara il listener nella classe con @HostListener e le sue opzioni."
+    },
+    "<img> has no alt: a screen reader may read the name of its file. Describe the picture, alt=\"…\", or write alt=\"\" when it is decorative.": {
+      "cause": "Un avviso: un’immagine senza un testo che la sostituisca. Un <area> con un link, un <input type=\"image\"> e un <iframe>, il cui testo è il title, hanno un messaggio loro.",
+      "fix": "Scrivi quello che l’immagine dice a chi la vede. alt=\"\" indica che non dice nulla, e gli screen reader la saltano."
+    },
+    "(click) on <li> is out of reach of the keyboard: put a <button> inside it.": {
+      "cause": "Un avviso: un clic su un elemento che la tastiera non raggiunge. Nulla è segnalato su un elemento con un role interattivo, un listener di un tasto, una direttiva, o che contiene un controllo, un componente o uno <slot>, i cui clic risalgono fino a lui.",
+      "fix": "Metti un <button> nell’elemento, con il listener o sotto di esso. Su un <div> o uno <span>, role=\"presentation\" dice che un altro controllo fa lo stesso."
+    },
+    "<a> without href is no link, and the keyboard does not reach it: write where it leads, href=\"…\", or a <button> for an action.": {
+      "cause": "Un avviso: un <a> usato solo per il suo clic, senza href o con uno che non porta da nessuna parte (href=\"#\", javascript:). Uno con aria-current o aria-disabled, il posto di un link che ora non lo è, non è segnalato.",
+      "fix": "Scrivi l’indirizzo, con (click) accanto se serve, o un <button>. href=\"#top\" porta di proposito in cima alla pagina."
+    },
+    "<button> has no text a screen reader can read: write one in it, or aria-label=\"…\".": {
+      "cause": "Un avviso: un pulsante o un link che contiene solo un’icona, o un testo nascosto da aria-hidden=\"true\". Un titolo vuoto e una <label> senza il suo campo hanno un messaggio loro.",
+      "fix": "Scrivici un testo, o un aria-label."
+    },
+    "tabindex=\"3\" comes before everything else of the page, out of its order: write tabindex=\"0\", or tabindex=\"{ 3 }\" when it is meant.": {
+      "cause": "Un avviso: un tabindex positivo, che il tasto Tab raggiunge prima di ogni elemento che non ne ha uno, ovunque sia nella pagina.",
+      "fix": "Scrivi tabindex=\"0\" e metti l’elemento dove va letto. Un valore scritto come espressione non viene controllato."
+    },
+    "\"yes\" is no value of aria-expanded: write true or false.": {
+      "cause": "Un avviso: un valore statico, un nome (\"aria-labeledby\" is no attribute of ARIA) o un ruolo (\"buton\" is no role of ARIA) che ARIA non ha. Gli screen reader lo ignorano, come se non fosse scritto.",
+      "fix": "Scrivi uno dei valori elencati, o il nome suggerito."
+    },
+    "role=\"checkbox\" needs aria-checked, which a screen reader reads with it: write it, or use <input type=\"checkbox\">.": {
+      "cause": "Un avviso: un ruolo senza l’attributo che ne dice lo stato, come aria-checked per un checkbox, aria-valuenow per uno slider, aria-level per un titolo.",
+      "fix": "Lega l’attributo, aria-checked=\"{ checked() }\", o scrivi l’elemento di HTML, che ha anche lo stato e la tastiera."
     },
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "Uno <style> o uno <script> in un template, ovunque, anche in un <svg> o in un <template> standard.",

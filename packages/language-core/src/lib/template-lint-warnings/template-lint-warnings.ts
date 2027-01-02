@@ -1,6 +1,7 @@
 import { type ASTNode, type AttributeNode, type ComponentOrDirectiveMetadata, type ElementNode, type ExtensionRegistry, type ForNode, getTemplateSpan, isNativeTag, validateExpression, walkTemplate } from '@xaendar/compiler';
 import { matchesCustomElementPattern } from '@xaendar/internals';
 import { isArrayLiteralExpression, isIdentifier, isNumericLiteral } from 'typescript';
+import { getAccessibilityWarnings } from '../template-accessibility-warnings/template-accessibility-warnings';
 import { checkAttributeNames } from '../template-attribute-warnings/template-attribute-warnings';
 import type { TemplateWarning } from '../types/template-warning.type';
 
@@ -22,7 +23,8 @@ const FIELDS: ReadonlySet<string> = new Set(['input', 'select', 'textarea']);
  * - a `@for` tracking the index of rows which hold a field: adding, removing or sorting the items leaves what the user
  *   wrote in each row in its place, with another item. A `track ($index)` between parentheses is on purpose;
  * - a tag of no element (`<usercard>`): the browser renders its content alone;
- * - a mistyped input or attribute, or one written as in another framework (see `checkAttributeNames`).
+ * - a mistyped input or attribute, or one written as in another framework (see `checkAttributeNames`);
+ * - what keeps a part of the page from who does not see it, or uses the keyboard (see `getAccessibilityWarnings`).
  *
  * @param ast - The top-level nodes of the template.
  * @param metadatas - The metadata of the components and directives the template imports.
@@ -41,7 +43,7 @@ export function getTemplateLintWarnings(ast: readonly ASTNode[], metadatas: read
       checkAttributeNames(node, component, warnings);
     }
   }, false, registry);
-  return warnings;
+  return warnings.concat(getAccessibilityWarnings(ast, registry));
 }
 
 /**

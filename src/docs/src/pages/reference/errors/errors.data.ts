@@ -819,6 +819,41 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/events'
   },
   {
+    phase: 'TypeChecker',
+    message: '<img> has no alt: a screen reader may read the name of its file. Describe the picture, alt="…", or write alt="" when it is decorative.',
+    page: 'templates/accessibility'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '(click) on <li> is out of reach of the keyboard: put a <button> inside it.',
+    page: 'templates/accessibility'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '<a> without href is no link, and the keyboard does not reach it: write where it leads, href="…", or a <button> for an action.',
+    page: 'templates/accessibility'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '<button> has no text a screen reader can read: write one in it, or aria-label="…".',
+    page: 'templates/accessibility'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'tabindex="3" comes before everything else of the page, out of its order: write tabindex="0", or tabindex="{ 3 }" when it is meant.',
+    page: 'templates/accessibility'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '"yes" is no value of aria-expanded: write true or false.',
+    page: 'templates/accessibility'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'role="checkbox" needs aria-checked, which a screen reader reads with it: write it, or use <input type="checkbox">.',
+    page: 'templates/accessibility'
+  },
+  {
     phase: 'Parser',
     message: '[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)',
     page: 'templates/binding'

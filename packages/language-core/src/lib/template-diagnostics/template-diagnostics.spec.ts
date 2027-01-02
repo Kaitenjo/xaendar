@@ -410,10 +410,10 @@ describe('getTemplateDiagnostics', () => {
     });
 
     it('warns about an event the element does not declare on its name, typing its $event as Event, unless strictEvents is false', async () => {
-      const source = '<div (bubbling)="select($event.timeStamp)" (click)="select(1)"></div>';
+      const source = '<dialog (bubbling)="select($event.timeStamp)" (click)="select(1)"></dialog>';
 
       expect(await diagnoseIn('strict-events', source)).toEqual([
-        ['bubbling', '\'bubbling\' is not an event of <div>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set "strictEvents": false in xaendar.json to turn this warning off.', DiagnosticCategory.Warning]
+        ['bubbling', '\'bubbling\' is not an event of <dialog>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set "strictEvents": false in xaendar.json to turn this warning off.', DiagnosticCategory.Warning]
       ]);
       expect(await diagnoseIn('loose-events', source, { strictEvents: false })).toEqual([]);
     });
@@ -455,7 +455,7 @@ describe('getTemplateDiagnostics', () => {
   });
 
   it('reports the type errors on the exact characters of the template they come from', async () => {
-    const source = '<b (click)="nope()">{ missing }</b>\n@for (item of items; track item.id) { {item.nam} }';
+    const source = '<button (click)="nope()">{ missing }</button>\n@for (item of items; track item.id) { {item.nam} }';
 
     expect(await diagnose(source)).toEqual([
       ['nope', 'Property \'nope\' does not exist on type \'App\'.', DiagnosticCategory.Error],
@@ -465,7 +465,7 @@ describe('getTemplateDiagnostics', () => {
   });
 
   it('checks the casts of the interpolations and of the arguments of a handler, reporting a type on its name and a conversion on the cast', async () => {
-    const source = '@import { Row } from \'./utils\';\n<b (click)="select($event as unknown as number)" title="{ items[0] as Row }">{ title as Missing } { title as number }</b>';
+    const source = '@import { Row } from \'./utils\';\n<button (click)="select($event as unknown as number)" title="{ items[0] as Row }">{ title as Missing } { title as number }</button>';
 
     expect(await diagnose(source)).toEqual([
       ['Missing', 'Cannot find name \'Missing\'.', DiagnosticCategory.Error],
@@ -501,7 +501,7 @@ describe('getTemplateDiagnostics', () => {
     const source = [
       '@import { formatDate } from \'./utils\';',
       '<input (keydown)="select($event.keyCode)" (input)="select($event.key)" />',
-      '<b (click)="select(formatDate($event.timeStamp).length)" (dblclick)="select(formatDate($event.detail))">x</b>'
+      '<button (click)="select(formatDate($event.timeStamp).length)" (dblclick)="select(formatDate($event.detail))">x</button>'
     ].join('\n');
 
     expect(await diagnose(source)).toEqual([
@@ -733,7 +733,7 @@ describe('getTemplateDiagnostics with the options on the unused code and on the 
     strict.write('src/item.ts', 'export type Item = { name: string };\n');
     strict.write('src/items.ts', 'export type { Item as Entry } from \'./item\';\n');
     strict.write('tsconfig.json', JSON.stringify(config));
-    const source = '@import { Child } from \'./child\';\n@import { Item } from \'./item\';\n@import { Entry } from \'./items\';\n@let unread = title;\n@for (item of items; track item.id) { <li (click)="select(1)">{ item.name }</li> }\n@if (false) { <b>{ title }</b> }\n{ missing }\n<template row(first: Item, second: Entry)>{ first.name }{ second.name }</template>\n@render row(items[0], items[0])';
+    const source = '@import { Child } from \'./child\';\n@import { Item } from \'./item\';\n@import { Entry } from \'./items\';\n@let unread = title;\n@for (item of items; track item.id) { <button (click)="select(1)">{ item.name }</button> }\n@if (false) { <b>{ title }</b> }\n{ missing }\n<template row(first: Item, second: Entry)>{ first.name }{ second.name }</template>\n@render row(items[0], items[0])';
     const diagnostics = getTemplateDiagnostics(await strict.analyze(source)).map(({ span, category }) => [source.slice(span.start, span.end), category]);
     strict.dispose();
 
@@ -775,11 +775,11 @@ describe('getTemplateDiagnostics of a cast followed by a comment', () => {
 
 describe('getTemplateDiagnostics of the handler of an event', () => {
   it('calls the methods the component inherits from HTMLElement, and resolves the keys of the handler', async () => {
-    expect(await diagnose('<button (click)="focus()"></button><button (click)="scrollTo(0, 0)"></button><button (click)="items[title.length].name.at(0)"></button>')).toEqual([]);
+    expect(await diagnose('<button (click)="focus()">x</button><button (click)="scrollTo(0, 0)">x</button><button (click)="items[title.length].name.at(0)">x</button>')).toEqual([]);
   });
 
   it('rejects a handler calling a global the component does not declare', async () => {
-    expect(await diagnose('<button (click)="alert(title)"></button>')).toEqual([
+    expect(await diagnose('<button (click)="alert(title)">x</button>')).toEqual([
       ['alert', 'Property \'alert\' does not exist on type \'App\'.', DiagnosticCategory.Error]
     ]);
   });
@@ -1228,7 +1228,7 @@ describe('getTemplateDiagnostics narrowed signals', () => {
 
   it('leaves out null and undefined from a signal of the component in the branches of the @if calling it, keeping the signal where it is not called', async () => {
     const source = [
-      '@if (user()) { { user().name } <b (click)="take(user)" (dblclick)="pick(user().name)">{ user().address?.city }</b> }',
+      '@if (user()) { { user().name } <button (click)="take(user)" (dblclick)="pick(user().name)">{ user().address?.city }</button> }',
       '@if (user()?.address) { { user().address.city } }',
       '@if (!user()) { } @else if (count() === undefined) { { user().name } } @else { { count().toFixed() } }',
       '{ user().name }'

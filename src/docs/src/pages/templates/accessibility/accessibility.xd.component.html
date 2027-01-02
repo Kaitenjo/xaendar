@@ -1,0 +1,118 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.templates.accessibility.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.templates.accessibility.title') }
+</h1>
+<p class="lead">
+  { t(i18n.translations(), 'pages.templates.accessibility.lead') }
+</p>
+
+<h2>
+  { t(i18n.translations(), 'pages.templates.accessibility.checked.title') }
+</h2>
+<p>
+  { t(i18n.translations(), 'pages.templates.accessibility.checked.p1') }
+</p>
+<docs-code snippet="templates/accessibility.html" />
+<div class="table-wrap">
+  <table class="summary">
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.templates.accessibility.checked.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.templates.accessibility.checked.th2') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>
+          <code>{ '<img src="a.png" />' }</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td1") />
+      </tr>
+      <tr>
+        <td>
+          <code>{ '<iframe src="/map"></iframe>' }</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td2") />
+      </tr>
+      <tr>
+        <td>
+          <code>{ '<li (click)="select(item)">' }</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td3") />
+      </tr>
+      <tr>
+        <td>
+          <code>{ '<a (click)="open()">' }</code>,
+          <code>{ '<a href="#">' }</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td4") />
+      </tr>
+      <tr>
+        <td>
+          <code>{ '<button><svg /></button>' }</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td5") />
+      </tr>
+      <tr>
+        <td>
+          <code>{ '<label>Name</label>' }</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td6") />
+      </tr>
+      <tr>
+        <td>
+          <code>{ '<h2></h2>' }</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td7") />
+      </tr>
+      <tr>
+        <td>
+          <code>tabindex="3"</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td8") />
+      </tr>
+      <tr>
+        <td>
+          <code>aria-labeledby="name"</code>,
+          <code>aria-expanded="yes"</code>,
+          <code>role="buton"</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td9") />
+      </tr>
+      <tr>
+        <td>
+          <code>{ '<div role="checkbox">' }</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.accessibility.checked.td10") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>
+  { t(i18n.translations(), 'pages.templates.accessibility.meant.title') }
+</h2>
+<p @@htmlTranslation(key="pages.templates.accessibility.meant.p1") />
+
+<h2>
+  { t(i18n.translations(), 'pages.templates.accessibility.unsure.title') }
+</h2>
+<p>
+  { t(i18n.translations(), 'pages.templates.accessibility.unsure.p1') }
+</p>
+<ul>
+  <li @@htmlTranslation(key="pages.templates.accessibility.unsure.li1") />
+  <li @@htmlTranslation(key="pages.templates.accessibility.unsure.li2") />
+  <li @@htmlTranslation(key="pages.templates.accessibility.unsure.li3") />
+  <li @@htmlTranslation(key="pages.templates.accessibility.unsure.li4") />
+</ul>

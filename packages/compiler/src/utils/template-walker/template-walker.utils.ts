@@ -135,7 +135,12 @@ class TemplateWalker {
         this._visitor.importNode?.(node);
         break;
 
+      case ASTNodeType.Text:
+        this._visitor.text?.(node);
+        break;
+
       case ASTNodeType.Interpolation:
+        this._visitor.text?.(node);
         this._visitor.expression?.(node.expression, variables);
         break;
 
@@ -237,9 +242,7 @@ class TemplateWalker {
         this._walkExtension(node, variables);
         break;
 
-      default:
-        // Text nodes have nothing to visit
-        break;
+      // A node of any other type is visited with the one holding it
     }
   }
 
@@ -288,6 +291,8 @@ class TemplateWalker {
     } else {
       this._walkNodes(node.children, variables);
     }
+
+    this._visitor.leaveElement?.(node);
   }
 
   /**

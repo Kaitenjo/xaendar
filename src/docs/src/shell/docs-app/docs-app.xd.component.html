@@ -8,7 +8,7 @@
     <docs-sidenav />
   </aside>
   @if (navOpen()) {
-    <div class="scrim" (click)="closeNav()" />
+    <div class="scrim" role="presentation" (click)="closeNav()" />
   }
   <main class="main">
     <div class="content">

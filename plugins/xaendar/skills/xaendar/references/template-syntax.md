@@ -442,6 +442,16 @@ Forbidden    assignments, new, arrow and function expressions, this, a cast of a
   The compiler reports a signal read without `()` where its type does not fit (a typed input, a text, a style property: `'label' is a signal or a function, …: call it to read its value, label()`), its `length` or `name` (`items.length` is the one of a function: `items().length`) and as the condition of an `@if`, which it makes always true; a `@let` and an input taking any value hold the signal itself.
 - A member named like a global (`name`, `location`, `history`), inherited ones included, hides the global in the template, the ones of the element and of `Object` too: `(click)="focus()"` calls the component's `focus()`, not `window.focus()` (same for `scrollTo`, `dispatchEvent`, the `on…` handlers, `toString`). Read the global as `window.location` or `globalThis.location`. A listener never calls a global: `(click)="alert(x)"` is an error, call a method of the component.
 
+## Accessibility
+
+Warnings of the build and the editor, only for what the template alone shows; bound values, components and elements with a directive are never reported, and there is no option. Write:
+
+- `alt="…"` on `<img>`, `<area>` and `<input type="image">` (`alt=""`: decorative), `title` on `<iframe>`;
+- a `<button>` inside a clickable `<li>`, `<tr>`, `<div>`; `role="presentation"` on a `<div>` or `<span>` backdrop another control repeats;
+- `href` on `<a>`, never `#` nor `javascript:` (`#top` for the top of the page), a `<button>` for an action;
+- a text or `aria-label` in a button, a link; a text in a heading; a field in a `<label>`, or `for`;
+- `tabindex` `0` or `-1`; names, values and roles ARIA has, with what the role needs (`role="checkbox"` and `aria-checked`, `role="heading"` and `aria-level`).
+
 ## What does not exist
 
 | Missing | Instead |

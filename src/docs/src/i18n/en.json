@@ -145,6 +145,7 @@
       "templates/reusable-templates": "Templates and @render",
       "templates/expressions": "Expression syntax",
       "templates/svg-mathml": "SVG and MathML",
+      "templates/accessibility": "Accessibility",
       "directives/overview": "Overview",
       "directives/custom": "Custom directives",
       "directives/structural": "Structural directives",
@@ -5322,6 +5323,39 @@
           "td7": "a signal without the call",
           "td8": "an error of the build: call it"
         }
+      },
+      "accessibility": {
+        "eyebrow": "Templates",
+        "title": "Accessibility",
+        "lead": "The build and the editor warn about what keeps a part of a template from who uses a screen reader, or the keyboard instead of a mouse. They are warnings: the build does not fail.",
+        "checked": {
+          "title": "What is checked",
+          "p1": "A list whose items the keyboard can choose, a button with a picture alone, a picture described and a decorative one, a backdrop that only repeats the close button:",
+          "th1": "Reported",
+          "th2": "What to write",
+          "td1": "<code>alt=\"…\"</code> with what the picture shows, or <code>alt=\"\"</code> when it is decorative. An <code>&lt;area&gt;</code> and an <code>&lt;input type=\"image\"&gt;</code> need one too",
+          "td2": "<code>title=\"…\"</code> with what the frame holds, or <code>aria-hidden=\"true\"</code> when there is nothing to read",
+          "td3": "A <code>&lt;button&gt;</code> inside the element. On a <code>&lt;div&gt;</code> or a <code>&lt;span&gt;</code>, <code>role=\"presentation\"</code> when another control does the same, as the backdrop of a dialog with its own close button",
+          "td4": "The address of the link, or a <code>&lt;button&gt;</code> for an action. <code>href=\"#top\"</code> leads to the top of the page",
+          "td5": "A text inside the button or the link, or <code>aria-label=\"…\"</code>",
+          "td6": "The field inside the label, or <code>for=\"…\"</code> with its <code>id</code>",
+          "td7": "The text of the heading, or no heading",
+          "td8": "<code>tabindex=\"0\"</code>, and the elements in the order they are read",
+          "td9": "A name, a value and a role ARIA has: the message suggests the closest one, or lists the values",
+          "td10": "The attribute the role needs, here <code>aria-checked</code>, or the element of HTML that has it, <code>&lt;input type=\"checkbox\"&gt;</code>"
+        },
+        "meant": {
+          "title": "When it is meant",
+          "p1": "There is no option to turn these warnings off: the template says what is meant, next to what it is about. <code>alt=\"\"</code> marks a decorative picture, <code>role=\"presentation\"</code> a click another control repeats, a value written as an expression, <code>tabindex=\"{ 3 }\"</code>, is never checked, nor is a name written with <code>attr.</code>, <code>attr.aria-name</code>."
+        },
+        "unsure": {
+          "title": "What is not checked",
+          "p1": "A warning is given only when the template alone shows the mistake, so these are left out, and no warning does not mean that the page is accessible:",
+          "li1": "bound values, and an attribute written in only one branch of a conditional binding, which counts as written;",
+          "li2": "components and custom elements, what is inside them for a click, a link without an address or a label, and the elements with a directive, which may add what is missing;",
+          "li3": "a button, a link or a heading holding a <code>&lt;slot&gt;</code>, a <code>@render</code> or a component, whose text is not known;",
+          "li4": "colours, contrast, the order of the focus and what the page announces when it changes: check them in the browser, with a screen reader."
+        }
       }
     },
     "tools": {
@@ -7274,6 +7308,34 @@
     "'click.stop' is not an event of <button>: a listener has no .stop. Write (click), and call $event.stopPropagation() in the method.": {
       "cause": "A warning: a modifier other frameworks give a listener (.stop, .prevent, .once, .passive, .capture). The name is read whole, as the one of an event nothing dispatches, so the method is never called.",
       "fix": "Listen to the event without the modifier and call the method of $event, or declare the listener in the class with @HostListener and its options."
+    },
+    "<img> has no alt: a screen reader may read the name of its file. Describe the picture, alt=\"…\", or write alt=\"\" when it is decorative.": {
+      "cause": "A warning: a picture without a text in its place. An <area> with a link, an <input type=\"image\"> and an <iframe>, whose text is its title, have a message of their own.",
+      "fix": "Write what the picture says to who sees it. alt=\"\" tells that it says nothing, and the screen readers skip it."
+    },
+    "(click) on <li> is out of reach of the keyboard: put a <button> inside it.": {
+      "cause": "A warning: a click on an element the keyboard does not reach. Nothing is reported on an element with an interactive role, a listener of a key, a directive, or holding a control, a component or a <slot>, whose clicks bubble up to it.",
+      "fix": "Put a <button> in the element, with the listener or under it. On a <div> or a <span>, role=\"presentation\" says that another control does the same."
+    },
+    "<a> without href is no link, and the keyboard does not reach it: write where it leads, href=\"…\", or a <button> for an action.": {
+      "cause": "A warning: an <a> used for its click alone, without href or with one leading nowhere (href=\"#\", javascript:). One with aria-current or aria-disabled, the place of a link that is not one now, is not reported.",
+      "fix": "Write the address, with (click) beside it if needed, or a <button>. href=\"#top\" leads to the top of the page on purpose."
+    },
+    "<button> has no text a screen reader can read: write one in it, or aria-label=\"…\".": {
+      "cause": "A warning: a button or a link holding only an icon, or a text hidden by aria-hidden=\"true\". An empty heading and a <label> without its field have a message of their own.",
+      "fix": "Write a text in it, or an aria-label."
+    },
+    "tabindex=\"3\" comes before everything else of the page, out of its order: write tabindex=\"0\", or tabindex=\"{ 3 }\" when it is meant.": {
+      "cause": "A warning: a positive tabindex, which the Tab key reaches before every element without one, wherever it is in the page.",
+      "fix": "Write tabindex=\"0\" and put the element where it is read. A value written as an expression is not checked."
+    },
+    "\"yes\" is no value of aria-expanded: write true or false.": {
+      "cause": "A warning: a static value, a name (\"aria-labeledby\" is no attribute of ARIA) or a role (\"buton\" is no role of ARIA) that ARIA does not have. The screen readers ignore it, as if it were not written.",
+      "fix": "Write one of the values listed, or the name suggested."
+    },
+    "role=\"checkbox\" needs aria-checked, which a screen reader reads with it: write it, or use <input type=\"checkbox\">.": {
+      "cause": "A warning: a role without the attribute telling its state, as aria-checked of a checkbox, aria-valuenow of a slider, aria-level of a heading.",
+      "fix": "Bind the attribute, aria-checked=\"{ checked() }\", or write the element of HTML, which has the state and the keyboard too."
     },
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "A <style> or a <script> in a template, anywhere, in an <svg> or in a standard <template> too.",

@@ -184,6 +184,41 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A warning: a modifier other frameworks give a listener (.stop, .prevent, .once, .passive, .capture). The name is read whole, as the one of an event nothing dispatches, so the method is never called.
 - **Fix:** Listen to the event without the modifier and call the method of $event, or declare the listener in the class with @HostListener and its options.
 
+### `<img> has no alt: a screen reader may read the name of its file. Describe the picture, alt="…", or write alt="" when it is decorative.`
+
+- **Cause:** A warning: a picture without a text in its place. An <area> with a link, an <input type="image"> and an <iframe>, whose text is its title, have a message of their own.
+- **Fix:** Write what the picture says to who sees it. alt="" tells that it says nothing, and the screen readers skip it.
+
+### `(click) on <li> is out of reach of the keyboard: put a <button> inside it.`
+
+- **Cause:** A warning: a click on an element the keyboard does not reach. Nothing is reported on an element with an interactive role, a listener of a key, a directive, or holding a control, a component or a <slot>, whose clicks bubble up to it.
+- **Fix:** Put a <button> in the element, with the listener or under it. On a <div> or a <span>, role="presentation" says that another control does the same.
+
+### `<a> without href is no link, and the keyboard does not reach it: write where it leads, href="…", or a <button> for an action.`
+
+- **Cause:** A warning: an <a> used for its click alone, without href or with one leading nowhere (href="#", javascript:). One with aria-current or aria-disabled, the place of a link that is not one now, is not reported.
+- **Fix:** Write the address, with (click) beside it if needed, or a <button>. href="#top" leads to the top of the page on purpose.
+
+### `<button> has no text a screen reader can read: write one in it, or aria-label="…".`
+
+- **Cause:** A warning: a button or a link holding only an icon, or a text hidden by aria-hidden="true". An empty heading and a <label> without its field have a message of their own.
+- **Fix:** Write a text in it, or an aria-label.
+
+### `tabindex="3" comes before everything else of the page, out of its order: write tabindex="0", or tabindex="{ 3 }" when it is meant.`
+
+- **Cause:** A warning: a positive tabindex, which the Tab key reaches before every element without one, wherever it is in the page.
+- **Fix:** Write tabindex="0" and put the element where it is read. A value written as an expression is not checked.
+
+### `"yes" is no value of aria-expanded: write true or false.`
+
+- **Cause:** A warning: a static value, a name ("aria-labeledby" is no attribute of ARIA) or a role ("buton" is no role of ARIA) that ARIA does not have. The screen readers ignore it, as if it were not written.
+- **Fix:** Write one of the values listed, or the name suggested.
+
+### `role="checkbox" needs aria-checked, which a screen reader reads with it: write it, or use <input type="checkbox">.`
+
+- **Cause:** A warning: a role without the attribute telling its state, as aria-checked of a checkbox, aria-valuenow of a slider, aria-level of a heading.
+- **Fix:** Bind the attribute, aria-checked="{ checked() }", or write the element of HTML, which has the state and the keyboard too.
+
 ### `[TypeChecker] [(value)] binds the input "value" and its event "valueChange", which XCounter does not both declare: declare a model with @Model, or an input and an event with these names.`
 
 - **Cause:** A two-way binding on a component or directive with no input of that name, or no event of change: an @Property without @Model, an aliased model bound by the name of its property, or a misspelled name.

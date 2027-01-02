@@ -13,12 +13,14 @@ import type { EventNode } from '../parser/types/nodes/event-node.type';
 import type { ForNode } from '../parser/types/nodes/for-node.type';
 import type { HydrateNode } from '../parser/types/nodes/hydrate-node.type';
 import type { ImportNode } from '../parser/types/nodes/import-node.type';
+import type { InterpolationNode } from '../parser/types/nodes/interpolation-node.type';
 import type { LetNode } from '../parser/types/nodes/let-node.type';
 import type { PartBindingNode } from '../parser/types/nodes/part-binding-node.type';
 import type { RenderNode } from '../parser/types/nodes/render-node.type';
 import type { StructuralDirectiveNode } from '../parser/types/nodes/structural-directive-node.type';
 import type { StyleBindingNode } from '../parser/types/nodes/style-binding-node.type';
 import type { TemplateNode } from '../parser/types/nodes/template-node.type';
+import type { TextNode } from '../parser/types/nodes/text-node.type';
 import type { TryNode } from '../parser/types/nodes/try-node.type';
 import type { ComponentMetadata } from './component-metadata.type';
 import type { ComponentOrDirectiveMetadata } from './component-or-directive-metadata.type';
@@ -36,6 +38,14 @@ export type TemplateVisitor = {
    * Invoked for every element, with the metadata of the component it is, `undefined` for any other element.
    */
   readonly element?: (node: ElementNode, component: ComponentMetadata | undefined) => void;
+  /**
+   * Invoked for every element once its content is visited.
+   */
+  readonly leaveElement?: (node: ElementNode) => void;
+  /**
+   * Invoked for every text and every interpolation written as one.
+   */
+  readonly text?: (node: TextNode | InterpolationNode) => void;
   /**
    * Invoked for every element ref an element declares (`#name`).
    */

@@ -1,0 +1,12 @@
+{
+  "type": "feature",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "language-core",
+    "vscode-client",
+    "claude-plugin"
+  ],
+  "en": "The build and the editor warn about what keeps a part of a template from who uses a screen reader or the keyboard: a picture without `alt`, a `(click)` on an element the keyboard does not reach, a link without `href`, a button without a text, a `<label>` without its field, an empty heading, a positive `tabindex`, an `<iframe>` without `title`, the names, the values and the roles ARIA does not have and the attributes a role needs. Only what the template alone shows is reported; `alt=\"\"`, `role=\"presentation\"` and a value written as an expression say that it is meant.",
+  "it": "La build e l’editor avvisano di quello che tiene una parte di un template lontana da chi usa uno screen reader o la tastiera: un’immagine senza `alt`, un `(click)` su un elemento che la tastiera non raggiunge, un link senza `href`, un pulsante senza testo, una `<label>` senza il suo campo, un titolo vuoto, un `tabindex` positivo, un `<iframe>` senza `title`, i nomi, i valori e i ruoli che ARIA non ha e gli attributi che un ruolo richiede. È segnalato solo quello che il template basta a mostrare; `alt=\"\"`, `role=\"presentation\"` e un valore scritto come espressione dicono che è voluto."
+}

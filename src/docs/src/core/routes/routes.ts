@@ -209,7 +209,8 @@ export const NAV: readonly NavSection[] = [
         page('templates/conditional-bindings', 'conditional binding attribute if switch tag'),
         page('templates/reusable-templates', 'template render reusable fragment parameters optional default recursion tree ng-template outlet'),
         page('templates/expressions', 'expression allowed forbidden globals'),
-        page('templates/svg-mathml', 'svg mathml namespace chart')
+        page('templates/svg-mathml', 'svg mathml namespace chart'),
+        page('templates/accessibility', 'accessibility a11y aria role alt label keyboard screen reader tabindex warning')
       ]),
       group('directives', [
         page('directives/overview', 'Directive selector registry'),

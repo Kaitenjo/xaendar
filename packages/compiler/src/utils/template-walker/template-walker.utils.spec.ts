@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../compile/compile';
+import { ASTNodeType } from '../../parser/types/node.enum';
 import { getTemplateSpan } from '../../parser/utils/template-span/template-span.utils';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
 import { namesScope, walkTemplate } from './template-walker.utils';
@@ -80,6 +81,24 @@ describe('walkTemplate', () => {
       'expression t []',
       'expression u []'
     ]);
+  });
+
+  it('visits the texts and the interpolations, and each element again after its content', () => {
+    const visits = new Array<string>();
+    walkTemplate(parseTemplate('<p title="{ a }">x<b>{ b }</b></p>'), [], {
+      element: ({ tagName }) => visits.push(tagName),
+      leaveElement: ({ tagName }) => visits.push(`/${tagName}`),
+      text: node => visits.push(node.type === ASTNodeType.Text ? node.value : 'interpolation')
+    });
+
+    expect(visits).toEqual(['p', 'x', 'b', 'interpolation', '/b', '/p']);
+  });
+
+  it('visits the expression a @render calls, then its arguments', () => {
+    const visits = new Array<string>();
+    walkTemplate(parseTemplate('@render row()(item)'), [], { expression: expression => visits.push(expression.getText()) });
+
+    expect(visits).toEqual(['row()', 'item']);
   });
 
   it('visits the style properties set on the elements and in their conditional bindings, with their expressions', () => {
