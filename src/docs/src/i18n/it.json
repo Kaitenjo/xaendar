@@ -4799,6 +4799,10 @@
           "title": "Il tipo dentro un case",
           "p1": "Quando il valore è la proprietà che distingue i tipi di un’unione, ogni case conosce il tipo che ha trovato: <code>shape().radius</code> esiste solo nel case del cerchio, anche quando il signal è di un servizio."
         },
+        "headingLevel": {
+          "title": "Un titolo di qualsiasi livello",
+          "p1": "Un valore non sceglie mai il tag, e uno <code>@switch</code> tra <code>h1</code>, <code>h2</code> e <code>h3</code> ripete gli attributi in ogni case. Per un titolo il livello può essere un attributo: con <code>role=\"heading\"</code> e <code>aria-level</code> gli screen reader lo annunciano come un titolo vero. L’aspetto lo dai tu con il CSS, e quando il livello è noto scrivi il tag."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "example1": "Un @default prima dei case",

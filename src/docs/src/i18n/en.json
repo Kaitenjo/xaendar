@@ -4799,6 +4799,10 @@
           "title": "The type inside a case",
           "p1": "When the value is the property telling the types of a union apart, each case knows the type it matched: <code>shape().radius</code> exists only in the case of the circle, also when the signal belongs to a service."
         },
+        "headingLevel": {
+          "title": "A heading of any level",
+          "p1": "A tag is never chosen by a value, and an <code>@switch</code> over <code>h1</code>, <code>h2</code> and <code>h3</code> repeats their attributes in every case. For a heading the level can be an attribute: with <code>role=\"heading\"</code> and <code>aria-level</code> screen readers announce it as one. Its look is yours to style, and when the level is known write the tag."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "example1": "A @default before the cases",
