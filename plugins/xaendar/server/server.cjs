@@ -27625,10 +27625,10 @@ function instantiateTypeParameters(metadata, source, ownerSpan, context, suffix)
     const last = `${probedName}[${i2}]`;
     const inferred = [...given];
     for (let j = firstDefault; j < i2; j++) {
-      inferred.push(`unknown extends ${last} ? never : ${typeArgumentOf(probedName, true, j)}`);
+      inferred.push(`unknown[] extends ${last}[] ? never : ${typeArgumentOf(probedName, true, j)}`);
     }
-    inferred.push(`unknown extends ${last} ? never : ${last}`);
-    instance = `unknown extends ${last} ? ${instance} : ${instantiate(base, inferred)}`;
+    inferred.push(`unknown[] extends ${last}[] ? never : ${last}`);
+    instance = `unknown[] extends ${last}[] ? ${instance} : ${instantiate(base, inferred)}`;
   }
   return { metadata: withOwnerType(metadata, generic, instanceName), declarations: [...probe, line(`type ${instanceName} = `, mapped(instance, ownerSpan), ";")] };
 }
@@ -28097,7 +28097,7 @@ function instantiate(base, names) {
   return names.length ? `${base}<${names.join(", ")}>` : base;
 }
 function typeArgumentOf(probedName, probed, index) {
-  return probed ? `unknown extends ${probedName}[${index}] ? any : ${probedName}[${index}]` : "any";
+  return probed ? `unknown[] extends ${probedName}[${index}][] ? any : ${probedName}[${index}]` : "any";
 }
 
 // ../packages/compiler/src/type-checker/states/type-check-for/type-check-for.state.ts
@@ -31423,7 +31423,7 @@ var ARGUMENT_ERROR = 2345;
 var CONSTRAINT_ERROR = 2344;
 var NAME_ERRORS = /* @__PURE__ */ new Set([2322, 2339, 2684]);
 var UNCALLED_PROPERTY = "call the signal to read its value";
-var INFERRED_TYPE = "unknown extends __Probed";
+var INFERRED_TYPE = "unknown[] extends __Probed";
 var CHOICE_OPERATORS = /* @__PURE__ */ new Set([import_typescript25.SyntaxKind.BarBarToken, import_typescript25.SyntaxKind.QuestionQuestionToken, import_typescript25.SyntaxKind.AmpersandAmpersandToken]);
 function describeUncalledSignal(diagnostic, checker) {
   const property = findUncalledProperty(diagnostic, checker);
