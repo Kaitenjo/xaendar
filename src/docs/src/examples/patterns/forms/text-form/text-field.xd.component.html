@@ -1,8 +1,10 @@
+@import { FieldValueDirective } from '@xaendar/forms'
+
 <input
+  @@fieldValue([(value)]="value")
   disabled="{control.disabled()}"
   placeholder="{control.ariaLabel()}"
   (change)="tellChange()"
-  (input)="write($event)"
 />
 @if (control.ariaDescription()) {
   <p>{ control.ariaDescription() }</p>
