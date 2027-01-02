@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createCompilerHost, createProgram, createSourceFile, type Diagnostic, ScriptTarget, type SourceFile, type TypeChecker } from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { describeCalledSignal, describeUncalledSignal, locateConstraintError } from './uncalled-values.utils';
+import { describeCalledSignal, describeUncalledSignal, describeUncalledValue, locateConstraintError } from './uncalled-values.utils';
 
 /**
  * The libraries of TypeScript, read once for all the programs.
@@ -32,7 +32,7 @@ function __probe<P0, P1>(${inputs}): [P0, P1] { return null!; }
 // @ts-ignore
 const __probed = __probe(${values.join(', ')});
 type __Probed = typeof __probed;
-type __Instance = Choice<unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? any : __Probed[1]>;`;
+type __Instance = Choice<unknown[] extends __Probed[0][] ? any : __Probed[0], unknown[] extends __Probed[1][] ? any : __Probed[1]>;`;
   return checkErrors(code, (diagnostic, checker) => {
     const { file, start = 0, length = 0 } = locateConstraintError(diagnostic, checker);
     return [file!.text.slice(start, start + length), describeUncalledSignal(diagnostic, checker)];
@@ -180,6 +180,14 @@ describe('describeUncalledSignal, for the length and the name of a signal', () =
   });
 });
 
+describe('describeUncalledValue', () => {
+  it('names the signal whose length is read, for a value with no error of TypeScript', () => {
+    const code = `${UNCALLED}\ndeclare const own: { items: Uncalled & (() => string[]) };\nown.items.length satisfies never;`;
+    expect(checkErrors(code, ({ file }, checker) => describeUncalledValue(file!.statements.at(-1)!, 'not the value expected here', checker)))
+      .toEqual(['\'own.items\' is a signal, whose length is the one of a function: call it to read its value, own.items().length.']);
+  });
+});
+
 describe('describeCalledSignal', () => {
   const describeCalled = (code: string): Array<string | undefined> => checkErrors(code, describeCalledSignal);
 
@@ -211,7 +219,7 @@ describe('locateConstraintError', () => {
   });
 
   it('leaves the error where it is when several values, or a branch, may give the type, and for a type written in the template', () => {
-    const inferred = 'unknown extends __Probed[0] ? any : __Probed[0]';
+    const inferred = 'unknown[] extends __Probed[0][] ? any : __Probed[0]';
     expect(describeInferred('name: P0, other: P0', '(root.num())', '(root.num())')).toEqual([[inferred, undefined]]);
     expect(describeInferred('name: P0', '(() => { if (root.on()) { return (root.num()); } throw 0; })()')).toEqual([[inferred, undefined]]);
     expect(checkErrors('interface Choice<Name extends string> { name: Name }\ntype __Instance = Choice<number>;', (diagnostic, checker) => locateConstraintError(diagnostic, checker) === diagnostic)).toEqual([true]);

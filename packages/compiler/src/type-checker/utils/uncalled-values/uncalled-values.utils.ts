@@ -39,10 +39,10 @@ const NAME_ERRORS: ReadonlySet<number> = new Set([2322, 2339, 2684]);
 const UNCALLED_PROPERTY = 'call the signal to read its value';
 
 /**
- * How the type-check code writes a type argument inferred from the values bound to the inputs: `unknown extends
- * __Probed[0] ? any : __Probed[0]`.
+ * How the type-check code writes a type argument inferred from the values bound to the inputs: `unknown[] extends
+ * __Probed[0][] ? any : __Probed[0]`.
  */
-const INFERRED_TYPE = 'unknown extends __Probed';
+const INFERRED_TYPE = 'unknown[] extends __Probed';
 
 /**
  * The operators whose value is the one of an operand.

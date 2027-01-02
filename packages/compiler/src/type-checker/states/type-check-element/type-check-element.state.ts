@@ -687,17 +687,18 @@ function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata
 
   /*
     The type arguments end with the last parameter a type is inferred for. TypeScript checks the ones of the branches not
-    taken too, against constraints that may be `never` (`Key extends keyof Row`), which `any` does not satisfy: they are `never`
+    taken too, against constraints that may be `never` (`Key extends keyof Row`), which `any` does not satisfy: they are `never`.
+    The conditions compare arrays: after `unknown extends X`, TypeScript takes every other `unknown` of the branch for an `X`
   */
   for (let i = firstDefault; i !== -1 && i < typeParameters.length; i++) {
     const last = `${probedName}[${i}]`;
     const inferred = [...given];
     for (let j = firstDefault; j < i; j++) {
-      inferred.push(`unknown extends ${last} ? never : ${typeArgumentOf(probedName, true, j)}`);
+      inferred.push(`unknown[] extends ${last}[] ? never : ${typeArgumentOf(probedName, true, j)}`);
     }
 
-    inferred.push(`unknown extends ${last} ? never : ${last}`);
-    instance = `unknown extends ${last} ? ${instance} : ${instantiate(base, inferred)}`;
+    inferred.push(`unknown[] extends ${last}[] ? never : ${last}`);
+    instance = `unknown[] extends ${last}[] ? ${instance} : ${instantiate(base, inferred)}`;
   }
 
   return { metadata: withOwnerType(metadata, generic, instanceName), declarations: [...probe, line(`type ${instanceName} = `, mapped(instance, ownerSpan), ';')] };
@@ -1700,5 +1701,5 @@ function instantiate(base: string, names: readonly string[]): string {
  * @returns The type argument.
  */
 function typeArgumentOf(probedName: string, probed: boolean, index: number): string {
-  return probed ? `unknown extends ${probedName}[${index}] ? any : ${probedName}[${index}]` : 'any';
+  return probed ? `unknown[] extends ${probedName}[${index}][] ? any : ${probedName}[${index}]` : 'any';
 }

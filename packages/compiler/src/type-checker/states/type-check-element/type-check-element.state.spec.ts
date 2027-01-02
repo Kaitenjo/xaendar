@@ -1587,13 +1587,13 @@ describe('typeCheckElement generic directives', () => {
     const instantiated = text(run('<div @@myDirective(items="{names}")></div>', metadata)).find(entry => entry.includes('type __Instance'));
 
     // The default type is the one of the class instantiated without it, when nothing is inferred for it
-    expect(instantiated).toBe(`  type __Instance = unknown extends __Probed[1] ? ${owner}<unknown extends __Probed[0] ? any : __Probed[0]> : ${owner}<unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? never : __Probed[1]>;`);
+    expect(instantiated).toBe(`  type __Instance = unknown[] extends __Probed[1][] ? ${owner}<unknown[] extends __Probed[0][] ? any : __Probed[0]> : ${owner}<unknown[] extends __Probed[0][] ? any : __Probed[0], unknown[] extends __Probed[1][] ? never : __Probed[1]>;`);
   });
 
   it('ends the type arguments with the last type parameter with a default type a type is inferred for', () => {
     const instantiated = text(run('<div @@myDirective(items="{names}")></div>', genericDirective([['T', true], ['U', true]]))).find(entry => entry.includes('type __Instance'));
 
-    expect(instantiated).toBe(`  type __Instance = unknown extends __Probed[1] ? unknown extends __Probed[0] ? ${owner} : ${owner}<unknown extends __Probed[0] ? never : __Probed[0]> : ${owner}<unknown extends __Probed[1] ? never : unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? never : __Probed[1]>;`);
+    expect(instantiated).toBe(`  type __Instance = unknown[] extends __Probed[1][] ? unknown[] extends __Probed[0][] ? ${owner} : ${owner}<unknown[] extends __Probed[0][] ? never : __Probed[0]> : ${owner}<unknown[] extends __Probed[1][] ? never : unknown[] extends __Probed[0][] ? any : __Probed[0], unknown[] extends __Probed[1][] ? never : __Probed[1]>;`);
   });
 
   it('instantiates a directive that binds nothing to infer from with the default types, or any, without declaring anything', () => {
@@ -1653,7 +1653,7 @@ describe('typeCheckElement generic components', () => {
       '  // @ts-ignore',
       '  const __probed = __probe((root.names));',
       '  type __Probed = typeof __probed;',
-      `  type __Instance = ${owner}<unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? any : __Probed[1]>;`,
+      `  type __Instance = ${owner}<unknown[] extends __Probed[0][] ? any : __Probed[0], unknown[] extends __Probed[1][] ? any : __Probed[1]>;`,
       '  {',
       '    (root.names) satisfies ReturnType<__Instance[\'items\']>;',
       '  }',
@@ -1758,7 +1758,8 @@ export class Kinds<Shape extends { kind: string }, Kind extends Shape['kind'] = 
       ['a static value', '<my-select rows="{ users()! }" by="name" (sorted)="onName($event.detail)"></my-select>'],
       ['a static value in a branch', '<my-select rows="{ users()! }" @if (mode === \'none\') { by="name" } @else { by="{ \'id\' }" }></my-select>'],
       ['a choice between the literals of a member', '<my-kinds shapes="{ shapes }" only="{ mode === \'none\' ? \'circle\' : \'square\' }"></my-kinds>'],
-      ['none, the others taking their default types', '<my-select rows="{ users()! }" by="name" (resized)="onSmall($event.detail)"></my-select>']
+      ['none, the others taking their default types', '<my-select rows="{ users()! }" by="name" (resized)="onSmall($event.detail)"></my-select>'],
+      ['a value, none given to the one before it', '<my-select rows="{ users()! }" size="small" (resized)="onSmall($event.detail)"></my-select>']
     ])('accepts for a type parameter with a constraint %s', async (_case, template) => {
       expect(await check(template)).toEqual([]);
     });
@@ -1868,7 +1869,7 @@ export class Kinds<Shape extends { kind: string }, Kind extends Shape['kind'] = 
         '// @ts-ignore',
         'const __probed0 = __probe0((root.names));',
         'type __Probed0 = typeof __probed0;',
-        `type __Instance0 = ${owner}<unknown extends __Probed0[0] ? any : __Probed0[0], unknown extends __Probed0[1] ? any : __Probed0[1]>;`,
+        `type __Instance0 = ${owner}<unknown[] extends __Probed0[0][] ? any : __Probed0[0], unknown[] extends __Probed0[1][] ? any : __Probed0[1]>;`,
         '{',
         '  (root.names) satisfies ReturnType<__Instance0[\'items\']>;',
         '}'
@@ -2011,7 +2012,7 @@ describe('typeCheckElement content templates', () => {
     const lines = text(check(template, component));
 
     expect(lines[0]).toBe('// @ts-ignore');
-    expect(lines).toContain(`type __Instance0 = ${owner}<unknown extends __Probed0[0] ? any : __Probed0[0]>;`);
+    expect(lines).toContain(`type __Instance0 = ${owner}<unknown[] extends __Probed0[0][] ? any : __Probed0[0]>;`);
     expect(lines).toContain(`type __Expected${start} = (ReturnType<__Instance0['row']> extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never);`);
     expect(lines.at(-1)).toBe(`__template${start} satisfies (...params: __Expected${start}) => void;`);
   });

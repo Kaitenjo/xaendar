@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A generic component or directive whose type parameters have default types no longer fails the build when a value is bound for a later parameter and none for an earlier one: the error said that the type of the value did not satisfy the constraint of the other parameter.",
+  "it": "Un componente o una direttiva generica i cui parametri di tipo hanno un tipo predefinito non fa più fallire la build quando si lega un valore per un parametro e nessuno per uno che lo precede: l'errore diceva che il tipo del valore non soddisfa il vincolo dell'altro parametro."
+}
