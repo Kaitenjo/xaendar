@@ -155,6 +155,27 @@ describe('press', () => {
     expect(submitters).toEqual(['save']);
   });
 
+  it('dispatches the keypress of Enter, which prevents what the key does', () => {
+    container('<form id="form"><input id="name"></form><button id="button">b</button>');
+    const submitted = vi.fn((event: Event) => event.preventDefault());
+    byId('form').addEventListener('submit', submitted);
+    const pressed = new Array<string>();
+    const prevent = (event: KeyboardEvent): void => event.preventDefault();
+    document.body.addEventListener('keypress', event => pressed.push(`${event.key} ${(event.target as Element).id} ${event.composed}`));
+
+    press('enter', byId('name'));
+    expect(submitted).toHaveBeenCalledOnce();
+    byId('name').addEventListener('keypress', prevent);
+    expect(press('enter', byId('name')).defaultPrevented).toBe(false);
+    expect(submitted).toHaveBeenCalledOnce();
+
+    press('a', byId('name'));
+    press('control.enter', byId('name'));
+    byId('name').addEventListener('keydown', prevent);
+    press('enter', byId('name'));
+    expect(pressed).toEqual(['Enter name true', 'Enter name true']);
+  });
+
   it('submits on Enter a form with fields named as what it reads, which the browser gives in place of its members', () => {
     container('<form id="form"><input id="name"></form>');
     const form = byId('form');

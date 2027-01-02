@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "forms"
+  ],
+  "en": "Enter in a text `<input>` inside a component with `FormAssociatedDirective` now submits the form, as in a native field: it presses the first submit button, or submits a form with no button when it has no other text field. A component that submits the form itself on Enter must stop doing it, or the form is submitted twice; one that uses Enter for something else calls `preventDefault()` on the `keydown`.",
+  "it": "Invio in un `<input>` di testo dentro un componente con `FormAssociatedDirective` ora invia il form, come in un campo nativo: preme il primo pulsante di invio, o invia un form senza pulsante quando non ha altri campi di testo. Un componente che invia il form da sé su Invio deve smettere di farlo, altrimenti il form parte due volte; uno che usa Invio per altro chiama `preventDefault()` sul `keydown`."
+}

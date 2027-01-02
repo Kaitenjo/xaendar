@@ -33,7 +33,9 @@ const IMPLICIT_SUBMISSION_TYPES = new Set(['text', 'search', 'url', 'tel', 'emai
  * - Tab and Shift+Tab move the focus to the next or the previous element the Tab key reaches, as `tab` does;
  * - Enter clicks a `<button>`, an `<a href>` or an `<input>` button (`submit`, `reset`, `button`, `image`), and in a
  *   field holding a line of text of a form it submits the form: it clicks the first submit button of the form, or,
- *   without one, calls `requestSubmit()` when the field is the only one of its kind (implicit submission);
+ *   without one, calls `requestSubmit()` when the field is the only one of its kind (implicit submission). A
+ *   `keypress` comes before it, as in the browser, and prevents it when prevented: a component with
+ *   `FormAssociatedDirective` of `@xaendar/forms` submits its form at that event, in a task `whenStable` waits for;
  * - Space clicks a `<button>`, an `<input>` button, a checkbox or a radio once the `keyup` is dispatched, unless a
  *   listener prevented it.
  *
@@ -98,20 +100,20 @@ export function tab(options?: TabOptions): Element | null {
  * Dispatches a keyboard event on an element: bubbling, composed and cancelable, as the browser's.
  *
  * @param target - The element.
- * @param type - `keydown` or `keyup`.
+ * @param type - `keydown`, `keypress` or `keyup`.
  * @param init - The key, the physical key and the modifiers.
  * @param repeat - Whether the key is held down.
  * @returns The event dispatched.
  */
-export function dispatchKeyboardEvent(target: Element, type: 'keydown' | 'keyup', init: KeyInit, repeat = false): KeyboardEvent {
+export function dispatchKeyboardEvent(target: Element, type: 'keydown' | 'keypress' | 'keyup', init: KeyInit, repeat = false): KeyboardEvent {
   const event = new KeyboardEvent(type, { ...init, repeat, bubbles: true, composed: true, cancelable: true });
   target.dispatchEvent(event);
   return event;
 }
 
 /**
- * Presses a key on an element: the `keydown`, its default action when no listener prevented it, then the `keyup`, and
- * the activation of Space once it is released.
+ * Presses a key on an element: the `keydown`, for Enter the `keypress` the browser submits the forms at, its default
+ * action when no listener prevented them, then the `keyup`, and the activation of Space once it is released.
  *
  * @param init - The key, the physical key and the modifiers.
  * @param target - The element the key is pressed on.
@@ -121,7 +123,9 @@ export function dispatchKeyboardEvent(target: Element, type: 'keydown' | 'keyup'
 function pressKey(init: KeyInit, target: Element, repeat: boolean): KeyboardEvent {
   const before = activeElement();
   const keydown = dispatchKeyboardEvent(target, 'keydown', init, repeat);
-  const activates = !keydown.defaultPrevented && !keydown.ctrlKey && !keydown.altKey && !keydown.metaKey && runDefaultAction(keydown.key, keydown.shiftKey, target);
+  const activates = !keydown.defaultPrevented && !keydown.ctrlKey && !keydown.altKey && !keydown.metaKey
+    && (keydown.key !== 'Enter' || !dispatchKeyboardEvent(target, 'keypress', init, repeat).defaultPrevented)
+    && runDefaultAction(keydown.key, keydown.shiftKey, target);
   const now = activeElement();
   const released = now !== before && now ? now : target;
   const keyup = dispatchKeyboardEvent(released, 'keyup', init);

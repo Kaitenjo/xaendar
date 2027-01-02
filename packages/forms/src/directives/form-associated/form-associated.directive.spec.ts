@@ -468,4 +468,74 @@ describe('FormAssociatedDirective', () => {
     await flush();
     expect(input.getAttribute('aria-invalid')).toBe('true');
   });
+
+  describe('on Enter', () => {
+    /**
+     * A component field holding the given HTML in its shadow root, in a form recording its submissions.
+     */
+    function createFormField(html: string): { element: Field, inner: HTMLElement, submitted: ReturnType<typeof vi.fn> } {
+      const form = document.createElement('form');
+      const submitted = vi.fn((event: Event) => event.preventDefault());
+      form.addEventListener('submit', submitted);
+      const { element } = createField(field => field.control.setValue(field.value), { ...fakeInternals(), form } as unknown as ElementInternals);
+      element.shadowRoot!.innerHTML = html;
+      form.append(element);
+      document.body.append(form);
+      return { element, inner: element.shadowRoot!.querySelector<HTMLElement>('input, textarea')!, submitted };
+    }
+
+    /**
+     * Dispatches the `keypress` of a key on an element, then waits for the task the form is submitted in.
+     */
+    async function pressOn(target: Element, init: KeyboardEventInit = { key: 'Enter' }): Promise<void> {
+      target.dispatchEvent(new KeyboardEvent('keypress', { bubbles: true, composed: true, cancelable: true, ...init }));
+      await new Promise(resolve => setTimeout(resolve));
+    }
+
+    it('submits the form from a text input inside the component, once for each key pressed', async () => {
+      const { inner, submitted } = createFormField('<input />');
+
+      await pressOn(inner, { key: 'a' });
+      await pressOn(inner, { key: 'Enter', repeat: true });
+      expect(submitted).not.toHaveBeenCalled();
+
+      await pressOn(inner);
+      expect(submitted).toHaveBeenCalledOnce();
+    });
+
+    it('submits nothing when a listener prevents the event, even the last one', async () => {
+      const { inner, submitted } = createFormField('<input />');
+      document.body.addEventListener('keypress', event => event.preventDefault(), { once: true });
+
+      await pressOn(inner);
+
+      expect(submitted).not.toHaveBeenCalled();
+    });
+
+    it('leaves the other elements, and the fields with a form of their own, inside or given to the slots', async () => {
+      for (const html of ['<textarea></textarea>', '<input type="checkbox" />', '<form><input /></form>']) {
+        const { inner, submitted } = createFormField(html);
+        await pressOn(inner);
+        expect(submitted, html).not.toHaveBeenCalled();
+      }
+
+      const { element, submitted } = createFormField('<slot></slot>');
+      // A component given to the slots submits the form itself
+      const slotted = document.createElement('x-slotted');
+      slotted.attachShadow({ mode: 'open' }).innerHTML = '<input />';
+      element.append(slotted);
+      await pressOn(slotted.shadowRoot!.querySelector('input')!);
+      expect(submitted).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for a component removed before the submission', async () => {
+      const { element, inner, submitted } = createFormField('<input />');
+      const internals = element.control.internals as { form: HTMLFormElement | null };
+      inner.addEventListener('keypress', () => internals.form = null);
+
+      await pressOn(inner);
+
+      expect(submitted).not.toHaveBeenCalled();
+    });
+  });
 });

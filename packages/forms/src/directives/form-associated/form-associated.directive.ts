@@ -9,6 +9,7 @@ import type { FormValidator } from '../../types/form-validator.type';
 import type { FormValueSource } from '../../types/form-value-source.type';
 import type { FormValue } from '../../types/form-value.type';
 import { findFocusable, findFormErrors, holdsElement, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, writeFormValidity } from '../../utils/form-field/form-field.utils';
+import { isTextInput, submitImplicitly } from '../../utils/implicit-submission/implicit-submission.utils';
 
 /**
  * Makes a component a field of the form holding it, as the native ones are: its value goes with the form under the
@@ -23,8 +24,9 @@ import { findFocusable, findFormErrors, holdsElement, joinFormErrors, NO_FORM_ER
  * property where a native field has its `<form>`. The states and the validators of the code using the component
  * (touched, dirty, the errors of a form) are `FormFieldDirective`'s, which that code applies, on the component as on a
  * native field. The native field inside the component takes the name and the description of the component and its state
- * not valid, for the assistive technologies, which read that one (see `FieldNaming`). On the server there are no
- * effects nor events: it gives the form and the field nothing there.
+ * not valid, for the assistive technologies, which read that one (see `FieldNaming`), and Enter in an `<input>` of text
+ * inside it submits the form. On the server there are no effects nor events: it gives the form and the field nothing
+ * there.
  *
  * @example
  * ```ts
@@ -156,6 +158,29 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    */
   private readonly _onInvalid = (): void => this._giveAnchor();
   /**
+   * Submits the form for Enter in an `<input>` of text inside the component, added as `_onEdit` is: the browser does it
+   * only for the fields of the form itself. Not for an element given to the slots, which is one of them or a component
+   * hearing Enter itself, nor for a field with a form of its own inside the shadow root.
+   *
+   * N.B. Deliberate: at `keypress`, the event the browsers submit at, which does not come after a `keydown` the component
+   * prevents (the option of a menu chosen with Enter) nor for the Enter confirming a word being composed. In a task, as
+   * any listener may still prevent the event, and the effects then have given the form the value of the `change` the
+   * browser dispatches after it.
+   */
+  private readonly _onKeypress = (event: KeyboardEvent): void => {
+    const { element } = this;
+    const path = event.composedPath();
+    const field = path[0];
+    if (event.key === 'Enter' && !event.repeat && isTextInput(field) && !field.form && !path.slice(0, path.indexOf(element)).some(node => element.contains(node as Node))) {
+      setTimeout(() => {
+        const form = this.internals?.form;
+        if (form && !event.defaultPrevented) {
+          submitImplicitly(form, element);
+        }
+      });
+    }
+  };
+  /**
    * Gives the native field inside the component its name, its description and its state not valid.
    */
   private readonly _naming = new FieldNaming();
@@ -229,6 +254,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
     this.element.addEventListener('change', this._onEdit, true);
     this.element.addEventListener('invalid', this._onInvalid);
     this.element.addEventListener('focusin', this._name);
+    this.element.addEventListener('keypress', this._onKeypress, true);
     this.effect(() => this._update());
     // In a task: a `<label>` written after the component does not exist yet
     setTimeout(this._name);

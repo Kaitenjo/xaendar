@@ -3,7 +3,8 @@ import { FormAssociatedDirective } from '@xaendar/forms';
 
 /**
  * A text field taking part in the form holding it. The directive gives its `<input>` the name, the description and the
- * invalid state the screen readers read. The component exposes the two texts, inputs of the directive, and shows them too.
+ * invalid state the screen readers read, and submits the form on Enter in it. The component exposes the two texts, inputs
+ * of the directive, and shows them too.
  */
 @WebComponent({
   selector: 'ex-text-field',

@@ -1,5 +1,5 @@
 import type { FakeElementInternals } from '@xaendar/core/testing';
-import { createFixture, destroyFixtures, getDirective, installFakeElementInternals } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, getDirective, installFakeElementInternals, press } from '@xaendar/core/testing';
 import { FormAssociatedDirective } from '@xaendar/forms';
 import { formHarness } from '@xaendar/forms/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -66,6 +66,16 @@ describe('TextFormComponent', () => {
 
     expect(await form.submit()).not.toBeNull();
     await fixture.whenStable();
+    expect(fixture.query('.sent')).not.toBeNull();
+  });
+
+  it('sends the form on Enter in a field', async () => {
+    const { fixture, email, inputs: [input] } = mount();
+    await email.type('ada@example.com');
+
+    press('enter', input);
+    await fixture.whenStable();
+
     expect(fixture.query('.sent')).not.toBeNull();
   });
 });
