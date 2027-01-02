@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "eslint-plugin"
+  ],
+  "en": "The rule `no-self-write` of `@xaendar/eslint-plugin` also reports a value that reaches the write through a constant of the effect (`const previous = total(); await save(previous); total.set(previous + 1)`, which runs without end). A constant read in `untracked` or outside the effect is not reported.",
+  "it": "La regola `no-self-write` di `@xaendar/eslint-plugin` segnala anche un valore che arriva alla scrittura attraverso una costante dell’effetto (`const previous = total(); await save(previous); total.set(previous + 1)`, che riparte senza fine). Una costante letta in `untracked` o fuori dall’effetto non viene segnalata."
+}

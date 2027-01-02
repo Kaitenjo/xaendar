@@ -116,6 +116,20 @@ this.effect(() => {
 this.effect(() => {
   this.page();
   this._visits.update(visits => visits + 1);
+});
+
+// ✗ through a constant too: after the await it runs without end
+this.effect(async () => {
+  const total = this._total();
+  await save(total);
+  this._total.set(total + 1);
+});
+
+// ✓ the effect does not depend on the constant
+this.effect(async () => {
+  const total = untracked(() => this._total());
+  await save(total);
+  this._total.set(total + 1);
 });`
 };
 
