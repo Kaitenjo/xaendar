@@ -4400,6 +4400,10 @@
           "p5": "Un modificatore che non esiste, un tasto mancante e una parte scritta due volte sono errori di compilazione, segnalati sul nome dell’evento:",
           "p6": "Gli stessi nomi funzionano in <code>@HostListener</code>, anche dopo <code>window:</code> e <code>document:</code>: <code>@HostListener('document:keydown.escape')</code> chiude una finestra di dialogo ovunque sia il focus (vedi <a href=\"/it/components/host-bindings\">Host binding</a>). In una pagina renderizzata sul server, l’event contract registra <code>keydown</code> e <code>keyup</code> prima dell’hydration, e l’evento ripetuto mantiene il tasto e i modificatori: gli eventi di tasto lo sentono come qualsiasi altro."
         },
+        "listenerOptions": {
+          "title": "Listener passivi e in cattura",
+          "p1": "Un listener del template non accetta le opzioni di <code>addEventListener</code>. Le accetta <code>@HostListener</code>, nel secondo parametro, anche in una direttiva messa sull’elemento: un <code>wheel</code> passivo non blocca mai lo scorrimento, e con <code>capture: true</code> un contenitore sente il <code>load</code> delle immagini che contiene, che non fa bubbling."
+        },
         "whatAHandlerCannot": {
           "title": "Cosa non può contenere un handler",
           "p1": "Assegnazioni, operatori, arrow function, il nome di un metodo senza le parentesi, più di un’istruzione e una chiamata con <code>?.(</code> vengono rifiutati. Ecco i messaggi, accanto all’handler che li produce:",

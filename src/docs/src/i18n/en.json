@@ -4400,6 +4400,10 @@
           "p5": "A modifier that does not exist, a missing key and a part written twice are compile errors, reported on the name of the event:",
           "p6": "The same names work in <code>@HostListener</code>, also after <code>window:</code> and <code>document:</code>: <code>@HostListener('document:keydown.escape')</code> closes a dialog wherever the focus is (see <a href=\"/en/components/host-bindings\">Host bindings</a>). On a page rendered on the server, the event contract records <code>keydown</code> and <code>keyup</code> before the hydration, and the event replayed keeps its key and its modifiers: the key events hear it as any other."
         },
+        "listenerOptions": {
+          "title": "Passive and capturing listeners",
+          "p1": "A listener of a template takes no options of <code>addEventListener</code>. <code>@HostListener</code> does, in its second parameter, in a directive put on the element too: a passive <code>wheel</code> never holds the scroll back, and with <code>capture: true</code> a container hears the <code>load</code> of the images it holds, which does not bubble."
+        },
         "whatAHandlerCannot": {
           "title": "What a handler cannot contain",
           "p1": "Assignments, operators, arrow functions, the name of a method without its parentheses, more than one statement and a call with <code>?.(</code> are rejected. Here are the messages, next to the handler that produces them:",
