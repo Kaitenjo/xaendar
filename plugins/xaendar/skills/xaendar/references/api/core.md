@@ -157,7 +157,7 @@ Lets an application use two libraries, or two versions of one, declaring the sam
 trustUrl(url: string): SafeUrl
 ```
 
-Angular's `bypassSecurityTrustUrl`: bound to an attribute holding URLs (`href`, `src`, `srcset`…), in a template or by a `@HostAttribute`, the URL is written as it is, even `javascript:`, without the check of `security.urls` of `xaendar.json`. Where it loads a resource (`<iframe src>`, `<object data>`, `<link href>`…) it is still checked as `security.resourceUrls` asks: use `trustResourceUrl` there. Call it where the application builds the URL, only for URLs it controls.
+Angular's `bypassSecurityTrustUrl`: bound to an attribute holding URLs (`href`, `src`, `srcset`…), in a template or by a `@HostAttribute`, the URL is written as it is, even `javascript:`, without the check of `security.urls` of `xaendar.json`. Where it loads a resource (`<iframe src>`, `<object data>`, `<link href>`…) it is still checked as `security.resourceUrls` asks: use `trustResourceUrl` there. Call it where the application builds the URL, only for URLs it controls: the lint rule `no-unsafe-url` reports one whose start (here the scheme, for `trustResourceUrl` the origin) is not written in the code.
 
 ### trustResourceUrl (function)
 

@@ -7,6 +7,7 @@ import { noSelfWrite } from '../rules/no-self-write/no-self-write.rule';
 import { noSignalMutation } from '../rules/no-signal-mutation/no-signal-mutation.rule';
 import { noUncalledSignal } from '../rules/no-uncalled-signal/no-uncalled-signal.rule';
 import { noUnsafeHtml } from '../rules/no-unsafe-html/no-unsafe-html.rule';
+import { noUnsafeUrl } from '../rules/no-unsafe-url/no-unsafe-url.rule';
 import { noWriteInComputed } from '../rules/no-write-in-computed/no-write-in-computed.rule';
 import { requireOwner } from '../rules/require-owner/require-owner.rule';
 import { requireUntracked } from '../rules/require-untracked/require-untracked.rule';
@@ -23,6 +24,7 @@ const rules = {
   'no-signal-mutation': noSignalMutation,
   'no-uncalled-signal': noUncalledSignal,
   'no-unsafe-html': noUnsafeHtml,
+  'no-unsafe-url': noUnsafeUrl,
   'no-write-in-computed': noWriteInComputed,
   'require-owner': requireOwner,
   'require-untracked': requireUntracked

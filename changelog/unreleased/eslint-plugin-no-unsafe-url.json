@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "eslint-plugin",
+    "claude-plugin"
+  ],
+  "en": "New rule `no-unsafe-url` of `@xaendar/eslint-plugin`, on in the recommended configuration: it reports `trustUrl()` given a URL that may run code (`trustUrl(user.site)`), and `trustResourceUrl()` given one that may load from any origin, as when the server gives the address. Writing the start of the URL in the code is enough: `trustResourceUrl('https://maps.example.com/embed?q=' + place)`.",
+  "it": "Nuova regola `no-unsafe-url` di `@xaendar/eslint-plugin`, attiva nella configurazione consigliata: segnala `trustUrl()` con un URL che può eseguire codice (`trustUrl(user.site)`) e `trustResourceUrl()` con uno che può caricare da qualsiasi origine, come quando l’indirizzo lo dà il server. Basta scrivere nel codice l’inizio dell’URL: `trustResourceUrl('https://maps.example.com/embed?q=' + place)`."
+}

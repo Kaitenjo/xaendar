@@ -10,7 +10,9 @@ import type { SafeUrl } from '../../types/safe-url.type';
  * `bypassSecurityTrustUrl` of Angular.
  *
  * Use it only for a URL the application builds, or that comes from a source it trusts: calling it where the URL is
- * built, rather than turning the check off, keeps every trusted URL easy to find.
+ * built, rather than turning the check off, keeps every trusted URL easy to find. The rule `no-unsafe-url` of
+ * `@xaendar/eslint-plugin` reports one whose start is not written in the code: where the source is trusted, the comment
+ * turning it off on that line says why.
  *
  * @example
  * ```ts
@@ -31,7 +33,8 @@ export function trustUrl(url: string): SafeUrl {
  * `bypassSecurityTrustResourceUrl` of Angular.
  *
  * Use it only for a URL the application builds, or that comes from a source it trusts; an origin the application always
- * loads from is better listed once in the `trustedOrigins` of `xaendar.json`.
+ * loads from is better listed once in the `trustedOrigins` of `xaendar.json`. The rule `no-unsafe-url` of
+ * `@xaendar/eslint-plugin` reports one whose origin is not written in the code.
  *
  * @example
  * ```ts

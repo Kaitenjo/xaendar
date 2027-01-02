@@ -253,3 +253,18 @@ element.innerHTML = comment.text;
 // ✓ sanitized, or written by the template with @@innerHtml
 element.innerHTML = sanitizeHtml(comment.text);`
 };
+
+/**
+ * What the rule `no-unsafe-url` reports, and what to write, shown by the page tools/eslint.
+ */
+export const UNSAFE_URL: SourceFile = {
+  name: 'no-unsafe-url.ts',
+  lang: 'ts',
+  code: `// ✗ the first may run code, the second load from any origin
+const link = trustUrl(user.site);
+const video = trustResourceUrl(lesson.videoUrl);
+
+// ✓ the start of the URL is written in the code
+const file = trustUrl(\`data:text/csv,\${encodeURIComponent(csv)}\`);
+const map = trustResourceUrl(\`https://maps.example.com/embed?q=\${encodeURIComponent(place)}\`);`
+};

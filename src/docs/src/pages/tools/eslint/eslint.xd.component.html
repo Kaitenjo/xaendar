@@ -2,7 +2,7 @@
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { AFTER_AWAIT, CONFIG, CONFIG_WITH_OTHERS, MUTATION, NESTED, OWNER, READ_AT_CREATION, SELF_WRITE, UNCALLED, UNSAFE_HTML, UNTRACKED, WRITE_IN_COMPUTED } from './eslint.snippets.ts'
+@import { AFTER_AWAIT, CONFIG, CONFIG_WITH_OTHERS, MUTATION, NESTED, OWNER, READ_AT_CREATION, SELF_WRITE, UNCALLED, UNSAFE_HTML, UNSAFE_URL, UNTRACKED, WRITE_IN_COMPUTED } from './eslint.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.eslint.eyebrow') }
@@ -89,3 +89,9 @@
 </h3>
 <p @@htmlTranslation(key="pages.tools.eslint.rules.noUnsafeHtml") />
 <docs-code snippet="{UNSAFE_HTML}" />
+
+<h3 id="no-unsafe-url">
+  <code>no-unsafe-url</code>
+</h3>
+<p @@htmlTranslation(key="pages.tools.eslint.rules.noUnsafeUrl") />
+<docs-code snippet="{UNSAFE_URL}" />
