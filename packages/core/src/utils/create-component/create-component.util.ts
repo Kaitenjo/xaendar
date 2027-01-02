@@ -16,7 +16,7 @@ import type { CreateComponentOptionsWithOptionalTarget } from '../../types/creat
 import type { ExposableBindings } from '../../types/create-component/exposable-bindings.type';
 import type { ExposedEventListener } from '../../types/create-component/exposed-event-listener.type';
 import type { TemplateHandler } from '../../types/template-handler.type';
-import { ClaimNodes } from '../claim-nodes/claim-nodes.util';
+import { ClaimNodes, CREATED_NODES } from '../claim-nodes/claim-nodes.util';
 import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT, getNodeStrategy, setNodeStrategy } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
@@ -175,7 +175,8 @@ export function _createComponent<
  * target are adopted in their order.
  *
  * The first and the last element of the target tell whether any is left, so that creating a component in a target
- * holding many costs the same: the ones adopted come first, and what other code appended meanwhile comes last.
+ * holding many costs the same: the ones adopted come first, and what other code appended meanwhile comes last. The
+ * hydration of the target, if it goes on, keeps the component created in it (see `CREATED_NODES`).
  *
  * @param target - The target.
  * @param context - The context rendering the component.
@@ -185,6 +186,7 @@ export function _createComponent<
  * @returns The element the server rendered, `null` when none is left to adopt.
  */
 function claimCreated(target: Element, context: _Context, owner: _Context | null): Element | null {
+  CREATED_NODES.first = firstCreated;
   const { firstElementChild, lastElementChild, localName } = membersOf(target);
   if (!isCreatedByServer(firstElementChild) && !isCreatedByServer(lastElementChild)) {
     return null;
@@ -201,6 +203,21 @@ function claimCreated(target: Element, context: _Context, owner: _Context | null
   strategy.startAt(target, served);
   setNodeStrategy(context, strategy);
   return served;
+}
+
+/**
+ * Finds the first of the components at the end of a node that `createComponent` created (see `CREATED_NODES`).
+ *
+ * @param parentNode - The node.
+ * @returns The element of the component, `null` when the last child is none.
+ */
+function firstCreated(parentNode: Node): Node | null {
+  let first: Node | null = null;
+  for (let node = membersOf(parentNode).lastChild; (node as Partial<CustomElement> | null)?.[CREATION]; node = membersOf(node!).previousSibling) {
+    first = node;
+  }
+
+  return first;
 }
 
 /**

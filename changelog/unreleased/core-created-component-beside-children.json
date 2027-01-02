@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "On a page rendered on the server, the component a directive creates with `createComponent` in an element whose template gives it children too, as `@@componentOutlet` on a `<section>` holding a `<p>`, now stays after them: the hydration removed it, with a warning that the browser does not render it.",
+  "it": "In una pagina renderizzata sul server il componente che una direttiva crea con `createComponent` in un elemento a cui il template dà anche dei figli, come `@@componentOutlet` su una `<section>` che contiene un `<p>`, ora resta dopo di loro: l'idratazione lo rimuoveva, avvisando che il browser non lo renderizza."
+}

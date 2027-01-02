@@ -3067,12 +3067,36 @@ describe('components a directive creates in its element', () => {
   });
 
   it('are left to the browser beside the children of the template, with a warning on the server', async () => {
-    await registerBadge();
+    const badge = await registerBadge();
     creations = () => [{ name: 'badge' }];
-    const { html } = await loadPage('<section @@creator><p>own</p></section>');
+    const { html, page, section } = await loadPage('<section @@creator><p>own</p></section>');
 
     expect(html).toContain('<section><p>own</p></section>');
     expect(console.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`a directive of <section> creates <${tag('server', 'badge')}> in it, and the template gives it children too`));
+    badge.define();
+    page.define();
+    await flush();
+
+    expect([...section.children]).toEqual([section.querySelector('p'), refs[0].element]);
+    // No other warning in the browser
+    expect(console.warn).toHaveBeenCalledOnce();
+  });
+
+  it('stay beside the children of the template when the hydration removes what the server left of them', async () => {
+    const badge = await registerBadge();
+    class Page extends CustomElement { }
+    const page = await register('page', Page, () => '<section @@creator>@if (true) {<p>own</p>}</section>');
+    creations = () => [];
+    const html = await renderToString(page.Server);
+    onServer = false;
+    const section = load(html.replace('<p>own</p>', '<p>own</p><hr>')).shadowRoot!.querySelector('section')!;
+    creations = () => [{ name: 'badge' }, { name: 'badge' }];
+    badge.define();
+    page.define();
+    await flush();
+
+    expect([...section.children]).toEqual([section.querySelector('p'), ...refs.map(({ element }) => element)]);
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('<hr> the browser does not render'));
   });
 
   it('render the @catch of the @try around them when they throw, the ones created before them left', async () => {

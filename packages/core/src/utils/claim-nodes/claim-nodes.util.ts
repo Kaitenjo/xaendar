@@ -1,5 +1,5 @@
 import { membersOf } from '@xaendar/internals/dom';
-import type { NoArgsVoidFunction } from '@xaendar/types';
+import type { Function, NoArgsVoidFunction } from '@xaendar/types';
 import { _HYDRATE_ATTRIBUTE, _SCOPE_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS, HYDRATE } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { ElementScope } from '../../types/element-scope/element-scope.type';
@@ -32,6 +32,15 @@ const claimedElements = new WeakSet<Element>();
  * `ClaimNodes`).
  */
 const quietElements = new WeakSet<Element>();
+
+/**
+ * Finds the first of the components at the end of a node that `createComponent` created, `null` when none is: a directive
+ * starts before the children its template gives the element are adopted, and the ones it appended meanwhile are not what
+ * the server left.
+ *
+ * N.B. `createComponent` sets it as it runs, so that an application not calling it bundles no code for them.
+ */
+export const CREATED_NODES: { first?: Function<[parentNode: Node], Node | null> } = {};
 
 /**
  * The strategy adopting the nodes the server rendered into the declarative shadow root of a component, instead of
@@ -470,14 +479,17 @@ export class ClaimNodes implements NodeStrategy {
   /**
    * Removes the nodes left from the position up to a node, with a warning when there are any.
    *
+   * The components at the end created by `createComponent` stay (see {@link CREATED_NODES}).
+   *
    * @param parentNode - The node they are children of.
-   * @param until - The node to stop at, `null` to remove every node.
+   * @param until - The node to stop at, `null` to remove every node of the server.
    */
   private _removeRest(parentNode: Node, until: Node | null): void {
+    const end = until ?? CREATED_NODES.first?.(parentNode) ?? null;
     const node = this._next(parentNode);
-    if (node && node !== until) {
+    if (node && node !== end) {
       this._warn(`${describe(node)} the browser does not render, which it removes along with what follows it`);
-      this._empty(parentNode, until);
+      this._empty(parentNode, end);
     }
   }
 
