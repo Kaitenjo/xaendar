@@ -1,0 +1,27 @@
+:host {
+  display: block;
+  max-width: 22rem;
+}
+
+form,
+label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+input {
+  font: inherit;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.error {
+  margin: 0;
+  color: #c2410c;
+  font-size: 0.85rem;
+}

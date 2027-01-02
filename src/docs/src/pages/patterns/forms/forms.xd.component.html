@@ -1,6 +1,7 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { FORM_HARNESS_SPEC } from './forms.snippets.ts'
+@import { AccountFormComponent } from '../../../examples/patterns/forms/account-form/account-form.xd.component.ts'
 @import { FieldValueDemoComponent } from '../../../examples/patterns/forms/field-value/field-value-demo.xd.component.ts'
 @import { RatingFormComponent } from '../../../examples/patterns/forms/rating-form/rating-form.xd.component.ts'
 @import { SignupFormComponent } from '../../../examples/patterns/forms/signup-form/signup-form.xd.component.ts'
@@ -86,6 +87,26 @@
 <p @@htmlTranslation(key="pages.patterns.forms.formAssociated.p5") />
 
 <h2>
+  { t(i18n.translations(), 'pages.patterns.forms.submitting.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.forms.submitting.p1") />
+<docs-example name="patterns/forms/account-form"
+  heading="{i18n.translations().pages.patterns.forms.submitting.example1}">
+  <ex-account-form />
+</docs-example>
+<p @@htmlTranslation(key="pages.patterns.forms.submitting.p2") />
+<p @@htmlTranslation(key="pages.patterns.forms.submitting.p3") />
+<ul>
+  <li @@htmlTranslation(key="pages.patterns.forms.submitting.p3Li1") />
+  <li @@htmlTranslation(key="pages.patterns.forms.submitting.p3Li2") />
+  <li @@htmlTranslation(key="pages.patterns.forms.submitting.p3Li3") />
+</ul>
+<p @@htmlTranslation(key="pages.patterns.forms.submitting.p4") />
+<p @@htmlTranslation(key="pages.patterns.forms.submitting.p5") />
+<p @@htmlTranslation(key="pages.patterns.forms.submitting.p6") />
+<docs-code snippet="patterns/form-set-errors.ts" />
+
+<h2>
   { t(i18n.translations(), 'pages.patterns.forms.testing.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.forms.testing.p1") />
@@ -140,6 +161,12 @@
           { t(i18n.translations(), 'pages.patterns.forms.summary.td5') }
         </td>
         <td @@htmlTranslation(key="pages.patterns.forms.summary.td6") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.forms.summary.td13') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.forms.summary.td14") />
       </tr>
       <tr>
         <td>

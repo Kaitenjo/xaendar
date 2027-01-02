@@ -42,8 +42,8 @@ function apply(element: HTMLElement, validators: unknown[] = []): Control {
  * its host listener does.
  */
 function dispatch(control: Control, type: 'change' | 'focusout' | 'input', target: Element = control.element): void {
-  const handlers = control as unknown as { _edit(event: Event): void, _touch(): void };
-  const listener = (event: Event) => type === 'focusout' ? handlers._touch() : handlers._edit(event);
+  const handlers = control as unknown as { _edit(event: Event): void, markAsTouched(): void };
+  const listener = (event: Event) => type === 'focusout' ? handlers.markAsTouched() : handlers._edit(event);
   control.element.addEventListener(type, listener, true);
   target.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
   control.element.removeEventListener(type, listener, true);
@@ -94,6 +94,61 @@ describe('FormFieldDirective', () => {
     control.onDestroy();
     form.dispatchEvent(new Event('reset'));
     expect(setCustomValidity).toHaveBeenLastCalledWith('');
+  });
+
+  it('shows the errors the code gives after the others until the user changes the field or the form is reset, blocking the submission', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const input = form.appendChild(document.createElement('input'));
+    const control = apply(input, [maxLength(2, 'Too long.')]);
+    control.setErrors([{ name: 'server', message: 'Taken.' }]);
+    expect([control.valid(), control.errors(), input.validationMessage, control.untouched()]).toEqual([false, [{ name: 'server', message: 'Taken.' }], 'Taken.', true]);
+
+    input.value = 'abc';
+    await flush();
+    expect(control.errors().map(error => error.name)).toEqual(['tooLong', 'server']);
+    control.setErrors([]);
+    expect(control.errors().map(error => error.name)).toEqual(['tooLong']);
+
+    input.disabled = true;
+    await flush();
+    control.setErrors([{ name: 'server', message: 'Taken.' }]);
+    expect(control.valid()).toBe(true);
+    input.disabled = false;
+    input.value = 'a';
+    await flush();
+    expect(control.errors().map(error => error.name)).toEqual(['server']);
+    dispatch(control, 'input');
+    expect([control.valid(), input.validationMessage]).toEqual([true, '']);
+
+    control.setErrors([{ name: 'server', message: 'Taken.' }]);
+    form.dispatchEvent(new Event('reset'));
+    await task();
+    expect(control.valid()).toBe(true);
+  });
+
+  it('removes the errors the code gave a radio when the user chooses another one of its group', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    form.innerHTML = '<input type="radio" name="plan" value="a"><input type="radio" name="plan" value="b">';
+    const [first, second] = form.querySelectorAll('input');
+    const control = apply(first);
+    control.setErrors([{ name: 'server', message: 'Gone.' }]);
+    second.checked = true;
+    second.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(control.valid()).toBe(true);
+    control.onDestroy();
+  });
+
+  it('is touched and pristine as the code says, the change of the user forgotten', async () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    const control = apply(input);
+    control.markAsTouched();
+    dispatch(control, 'input');
+    expect([control.untouched(), control.pristine()]).toEqual([false, false]);
+
+    control.markAsPristine();
+    input.required = true;
+    await flush();
+    expect([control.untouched(), control.pristine(), control.valid()]).toEqual([false, true, false]);
   });
 
   it('reads the field once the form reset it, also when the user resets it, the microtasks running before the reset of the fields', async () => {

@@ -23,7 +23,7 @@ registries, customized built-ins), signals (TC39 polyfill, `writableComputed`, `
 template language (`@if`, `@for` with `track`, `@switch`, `@let`, `@await`, `@defer`, `@try`, reusable templates,
 `@import lazy`) and its extensions, DI (`@xaendar/di`), the router (`@xaendar/router`, `@@routerLink`, `@@prefetch`),
 HTTP (`@xaendar/http`: `httpRequest()`, `HttpClient` with interceptors), forms (`FormAssociatedDirective`,
-`FormFieldDirective`, `FieldValueDirective`, validators), directives (`@@animation`, `@@sharedElement`,
+`FormFieldDirective`, `FieldValueDirective`, `FormStateDirective`, validators), directives (`@@animation`, `@@sharedElement`,
 `@@virtualRows`, `openDialog`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`,
 `@@typeahead`, `@@focusTrap`),
 internationalization (`@xaendar/i18n`), offline applications (`@xaendar/pwa`), design tokens (`@xaendar/design-tokens`),

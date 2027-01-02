@@ -1,0 +1,27 @@
+@import { FormFieldDirective, FormStateDirective, minLength } from '@xaendar/forms'
+
+<form #account @@formState(send="{save}")>
+  <label>
+    Email
+    <input #email @@formField type="email" name="email" value="ada@example.com" required />
+  </label>
+  @for (error of shownErrors(emailField()); track $index) {
+    <p class="error">{ error.message }</p>
+  }
+  <label>
+    Name
+    <input #name @@formField(validators="{[minLength(2, 'At least 2 characters.')]}") name="name" required />
+  </label>
+  @for (error of shownErrors(nameField()); track $index) {
+    <p class="error">{ error.message }</p>
+  }
+  <div class="controls">
+    <button>{ state()?.submitting() ? 'Saving…' : 'Save' }</button>
+    <small>{ state()?.pristine() === false ? 'Changes not saved' : 'Nothing to save' }</small>
+  </div>
+</form>
+<div role="alert">
+  @for (error of state()?.errors() ?? []; track error.name) {
+    <p class="error">{ error.message }</p>
+  }
+</div>

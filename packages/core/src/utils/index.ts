@@ -14,6 +14,7 @@ export type * from '../types/scope-layout.type';
 export type * from '../types/styling/render-styling.type';
 export type * from '../types/template.type';
 export type { TrustedTypePolicyFactory as _TrustedTypePolicyFactory } from '../types/trusted-types/trusted-type-policy-factory.type';
+export { _getAppliedDirectives } from './applied-directives/applied-directives.util';
 export { _mergeAttributes, _prepareAttributes, _setAttribute, _setExpressionAttribute, _setReactiveAttribute } from './attribute-binding/attribute-binding.util';
 export { _applyAttributeInputs, _removeAttributeInput, _setAttributeInput, _setExpressionAttributeInput, _setReactiveAttributeInput } from './attribute-inputs/attribute-inputs.util';
 export { _hasAttributeState } from './attribute-state/attribute-state.util';

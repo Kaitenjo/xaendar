@@ -22,9 +22,9 @@ export type FormHarness = {
   field(nameOrSelector: string): FormFieldHarness;
   /**
    * Submits the form as the user does (`requestSubmit()`): the browser checks the validity of its fields first, the
-   * component ones included, and dispatches no `submit` while one is invalid. Then waits for `whenStable()`. A listener
-   * of the application prevents the submission, or the environment submits the form as a browser does: happy-dom loads
-   * its `action`.
+   * component ones included, and dispatches no `submit` while one is invalid, or `@@formState` stops it. Then waits for
+   * `whenStable()`, not for the answer of the `send` of `@@formState`. A listener of the application
+   * prevents the submission, or the environment submits the form as a browser does: happy-dom loads its `action`.
    *
    * @returns The `submit` event, `null` when an invalid field blocked the submission.
    */

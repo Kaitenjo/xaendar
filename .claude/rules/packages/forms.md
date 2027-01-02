@@ -5,7 +5,7 @@ paths:
 
 # @xaendar/forms
 
-Split as Angular splits a `ControlValueAccessor` from `ngModel`/`formControl`: `FormAssociatedDirective` makes a component a field of the native forms (form-associated custom elements), the component holding it in a member named `control` in every example, never `form`, which hides the property where a native field has its `<form>`; `FormFieldDirective` adds Angular's states, validators and errors to any field, native or such a component. `FieldValueDirective` keeps a native field and a signal on the same value. Plus the standard validators (`utils/validators`, exported one by one, no namespace).
+Split as Angular splits a `ControlValueAccessor` from `ngModel`/`formControl`: `FormAssociatedDirective` makes a component a field of the native forms (form-associated custom elements), the component holding it in a member named `control` in every example, never `form`, which hides the property where a native field has its `<form>`; `FormFieldDirective` adds Angular's states, validators and errors to any field, native or such a component. `FieldValueDirective` keeps a native field and a signal on the same value. `FormStateDirective` submits a form and gives its fields the errors of the server. Plus the standard validators (`utils/validators`, exported one by one, no namespace).
 
 Build and specs: as `@xaendar/directives` (see `directives.md`).
 
@@ -41,6 +41,15 @@ Build and specs: as `@xaendar/directives` (see `directives.md`).
 - A `<select>` writes again at each change of its options (`MutationObserver`), rendered after the directive starts; it is not disconnected while the component is suspended, whose effects may render some before `onConnect`.
 - The reset gives back the first value of the signal in a task, as `FormFieldDirective` does, heard on the root node for the same reasons.
 - Server: `writeServerField` writes the attribute an `<input>` starts from, or the text of a `<textarea>`; the options of a `<select>` are rendered after the directive. Hydration: a field which no longer holds what its attributes say (`isEditedField`; a `range` and a `color` without a value have one of their own) gives its value to the signal in a microtask, once the component is hydrated with the value of the server.
+
+## FormStateDirective
+
+- It sets `novalidate` on the form in `onInit` (`_silent` remembers the one of the template), since the browser dispatches no `submit` while a field is invalid, and asks for the validity itself; never on the server, whose HTML the browser validates until it hydrates. `submit` is heard in the capture phase, so that `(submit)` of the template is called only for a submission that goes on; `@HostListener` is what makes the server mark the form, whose submission is then held and replayed.
+- It never imports `FormFieldDirective` as a value (`findFormField`, by its method `markAsTouched`, among `_getAppliedDirectives` of core), nor anything of the components. Members of the form through `membersOf`: a field may have their name. `event.target` is compared with the form: a component inside may dispatch a `submit` or a `reset` of its own.
+- The errors of the last answer are removed before asking for the validity: one left on a field not changed would block the form for good. A `formnovalidate` button touches no field, but the ones refused; a `formmethod="dialog"` one never calls `send`, and goes on also while sending, or a _Cancel_ would send the form.
+- The `FormData` is read before `submitting` changes, and the errors are given in a task after it: a `<fieldset>` disabled by it empties the first and refuses the others. An error a field does not show (disabled, no directive) goes to `errors`: nothing `send` answers is lost.
+- No `submitted` (every field is touched by a submission, and the name reads as accepted) nor `valid` (a disabled button does not say what is missing).
+- `setErrors` of `FormFieldDirective` is a signal `_found` reads, emptied by `_changed`, which the other radios of a group call too; any `input` inside a component empties it, also the one of its search box. `markAsPristine` resets the target after `_setDirty`: it remembers the change, and the next validation would make the field dirty again.
 
 ## Testing
 

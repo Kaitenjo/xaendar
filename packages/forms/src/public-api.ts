@@ -1,7 +1,10 @@
 export { FieldValueDirective } from './directives/field-value/field-value.directive';
 export { FormAssociatedDirective } from './directives/form-associated/form-associated.directive';
 export { FormFieldDirective } from './directives/form-field/form-field.directive';
+export { FormStateDirective } from './directives/form-state/form-state.directive';
 export type { FormError } from './types/form-error.type';
+export type { FormSendErrors } from './types/form-send-errors.type';
+export type { FormSend } from './types/form-send.type';
 export type { FormValidator } from './types/form-validator.type';
 export type { FormValidityErrors } from './types/form-validity-errors.type';
 export type { FormValueSource } from './types/form-value-source.type';

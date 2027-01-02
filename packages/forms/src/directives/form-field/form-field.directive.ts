@@ -88,8 +88,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   public readonly valid: ReadonlySignal<boolean>;
   /**
    * Every error of the field: the one of the constraints of a native field or the ones of the validators of a
-   * component first, then the ones of `validators`, each by name with its message; none when the value passes, nor
-   * while the field is disabled or read-only, which the browser leaves out of the validation. The browser shows the
+   * component first, then the ones of `validators`, then the ones of `setErrors`, each by name with its message; none
+   * when the value passes, nor while the field is disabled or read-only, which the browser leaves out of the validation. The browser shows the
    * message of the first one only.
    */
   public readonly errors: ReadonlySignal<readonly FormError[]>;
@@ -110,8 +110,12 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
    */
   private readonly _errors = signal<readonly FormError[]>(NO_FORM_ERRORS);
   /**
+   * The errors the code gave with `setErrors`, until the user changes the value.
+   */
+  private readonly _given = signal<readonly FormError[]>(NO_FORM_ERRORS);
+  /**
    * The errors of the field for its value now: its own ones, none while the browser does not validate it, then the ones
-   * of the validators.
+   * of the validators and the ones the code gave.
    *
    * N.B. Deliberate: a computed signal, so that a change runs the validators once: they run at once in the listener of
    * the event (see `_edit`), and the effect, which comes later in a microtask, finds their errors here. Do not call them
@@ -122,7 +126,7 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
     const validated = target.willValidate();
     const own = validated ? target.ownErrors() : NO_FORM_ERRORS;
     const validators = this.validators();
-    const custom = validated && validators.length ? findFormErrors(validators, target.value()) : NO_FORM_ERRORS;
+    const custom = validated ? joinFormErrors(validators.length ? findFormErrors(validators, target.value()) : NO_FORM_ERRORS, this._given()) : NO_FORM_ERRORS;
     return { custom, errors: joinFormErrors(own, custom) };
   });
   /**
@@ -183,7 +187,7 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
       return;
     }
 
-    this._target = bridge ? bridge._createFieldTarget() : new NativeFieldTarget(element as NativeFormField, () => untracked(() => this._validate()));
+    this._target = bridge ? bridge._createFieldTarget() : new NativeFieldTarget(element as NativeFormField, () => untracked(() => this._changed()));
 
     // Listened to before the validation runs, so that onDestroy finds the root even when a validator throws
     this._root = element.getRootNode();
@@ -192,12 +196,37 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Marks the field touched when the user leaves it, as Angular does on `blur`: not when the form is submitted, nor when
-   * it finds the field invalid, which a silent `checkValidity()` also does.
+   * Marks the field touched, as Angular's: to show the errors of every field at a submission, which `FormStateDirective`
+   * does. The directive calls it when the user leaves the field, as Angular on `blur`: not when the form is submitted,
+   * nor when it finds the field invalid, which a silent `checkValidity()` also does.
    */
   @HostListener('focusout')
-  private _touch(): void {
+  public markAsTouched(): void {
     this._setTouched(true);
+  }
+
+  /**
+   * Marks the field pristine, as Angular's: once the code saved its value, which the field keeps.
+   */
+  public markAsPristine(): void {
+    this._setDirty(false);
+    // The target remembers the change of the user, which the next validation would find
+    this._target.reset();
+  }
+
+  /**
+   * Gives the field errors that no validator can find, as the ones the server answers with: they follow the others in
+   * `errors` and block the submission as they do, from now until the user changes the field (an `input` or a `change`),
+   * the form is reset, or the next call, which replaces them; an empty array removes them. A disabled or read-only field
+   * shows them once it is neither.
+   *
+   * @param errors - The errors.
+   */
+  public setErrors(errors: readonly FormError[]): void {
+    untracked(() => {
+      this._given.set(errors);
+      this._validate();
+    });
   }
 
   /**
@@ -214,8 +243,16 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
     // The event may be dispatched inside an effect, which must not follow what is read here
     untracked(() => {
       this._target.edited(event);
-      this._validate();
+      this._changed();
     });
+  }
+
+  /**
+   * Validates the value the user changed, which the errors the code gave were not about.
+   */
+  private _changed(): void {
+    this._given.set(NO_FORM_ERRORS);
+    this._validate();
   }
 
   /**
@@ -223,8 +260,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
    */
   private _reset(): void {
     this._setTouched(false);
-    this._setDirty(false);
-    this._target.reset();
+    this._given.set(NO_FORM_ERRORS);
+    this.markAsPristine();
   }
 
   /**

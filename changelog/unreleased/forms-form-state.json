@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "forms"
+  ],
+  "en": "`@@formState`, on a `<form>`, sends it and shows the errors of the server: `<form @@formState(send=\"{save}\")>`. A submission marks every field as touched, calls `send` with the `FormData` only when the fields are valid, one at a time, and puts the errors it answers with (`{ email: 'Already registered.' }`) under the fields of that name, the others in `errors()` of the directive; they leave when the user corrects the field, or at the next submission. Its signals `submitting` and `pristine`, true again once the server accepted, are there for the button and to ask before leaving the page. `FormFieldDirective` has `markAsTouched()`, `markAsPristine()` and `setErrors()`, useful without it too.",
+  "it": "`@@formState`, su un `<form>`, lo invia e mostra gli errori del server: `<form @@formState(send=\"{save}\")>`. Un invio segna ogni campo come touched, chiama `send` con il `FormData` solo quando i campi sono validi, uno alla volta, e mette gli errori con cui risponde (`{ email: 'Già registrata.' }`) sotto i campi con quel nome, gli altri in `errors()` della direttiva; spariscono quando l'utente corregge il campo, o al prossimo invio. I suoi signal `submitting` e `pristine`, che torna vero quando il server ha accettato, servono per il pulsante e per chiedere conferma prima di lasciare la pagina. `FormFieldDirective` ha `markAsTouched()`, `markAsPristine()` e `setErrors()`, utili anche senza."
+}

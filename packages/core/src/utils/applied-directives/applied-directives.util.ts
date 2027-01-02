@@ -1,4 +1,4 @@
-import type { Constructor } from '@xaendar/types';
+import type { AbstractConstructor } from '@xaendar/types';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 
@@ -55,10 +55,10 @@ export function _removeAppliedDirective(element: Element, directive: CustomDirec
  * component, then the ones its template applies, in order.
  *
  * @param element - The element.
- * @param Directive - The class of the directives, whose subclasses match too.
+ * @param Directive - The class of the directives, whose subclasses match too: `CustomDirective` for every directive.
  * @returns The directives, `undefined` when none is applied.
  */
-export function _getAppliedDirectives<Directive extends CustomDirective>(element: Element, Directive: Constructor<Directive>): Directive[] | undefined {
+export function _getAppliedDirectives<Directive extends CustomDirective>(element: Element, Directive: AbstractConstructor<Directive>): Directive[] | undefined {
   const retVal = new Array<Directive>;
 
   const hostDirectives = element instanceof CustomElement ? element.hostDirectives : undefined;
@@ -87,7 +87,7 @@ export function _getAppliedDirectives<Directive extends CustomDirective>(element
  * @param directive - The directive.
  * @param Directive - The class, whose subclasses match too.
  */
-function addInstance<Directive extends CustomDirective>(directives: Directive[], directive: CustomDirective, Directive: Constructor<Directive>): void {
+function addInstance<Directive extends CustomDirective>(directives: Directive[], directive: CustomDirective, Directive: AbstractConstructor<Directive>): void {
   if (directive instanceof Directive) {
     directives.push(directive);
   }
