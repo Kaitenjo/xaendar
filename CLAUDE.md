@@ -44,7 +44,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 - Follow-up requests go on the same branch, one commit per change, until the owner says the work is done; a new branch only when asked or once the previous one is merged.
 - Push the branch to `origin` as the work goes on; never open a pull request unasked.
 - Open, merge and close a pull request only when the owner says so; delete the branch once merged.
-- Never start a release, not even after a merge: run `gh workflow run release.yml -f bump=<patch|minor|major>` only when the owner asks, with their bump. Same for deploying the docs alone (`gh workflow run docs.yml`).
+- Never start a release, not even after a merge: run `gh workflow run release.yml -f bump=<patch|minor|major>` only when the owner asks, with their bump. Same for a version to try (`-f candidate=true`) and for deploying the docs alone (`gh workflow run docs.yml`).
 
 ## Commits
 
