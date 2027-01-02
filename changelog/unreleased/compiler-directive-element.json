@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A directive applied to an element its class is not written for is a type error: `@@exMask`, whose class extends `CustomDirective<HTMLInputElement>`, on a `<div>` reads `Type 'HTMLDivElement' does not satisfy the expected type 'HTMLInputElement'`, where it compiled and `this.element.value` was `undefined`. A directive written for `HTMLElement`, `Element` or with no argument goes on every element, as before.",
+  "it": "Una direttiva applicata a un elemento per cui la sua classe non è scritta è un errore di tipo: `@@exMask`, la cui classe estende `CustomDirective<HTMLInputElement>`, su un `<div>` dà `Type 'HTMLDivElement' does not satisfy the expected type 'HTMLInputElement'`, mentre prima compilava e `this.element.value` era `undefined`. Una direttiva scritta per `HTMLElement`, `Element` o senza argomento va su ogni elemento, come prima."
+}

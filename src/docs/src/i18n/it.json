@@ -1653,7 +1653,7 @@
         },
         "svgElements": {
           "title": "Elementi SVG",
-          "p1": "L’argomento di <code>CustomDirective</code> può essere qualsiasi tipo di elemento. Una direttiva pensata per i cerchi SVG riceve l’API SVG del cerchio, come il suo raggio animato, senza cast.",
+          "p1": "L’argomento di <code>CustomDirective</code> può essere qualsiasi tipo di elemento. Una direttiva pensata per i cerchi SVG riceve l’API SVG del cerchio, come il suo raggio animato, senza cast. Applicata a un altro elemento, non compila. Una direttiva scritta per <code>HTMLElement</code>, o senza argomento, va su ogni elemento.",
           "example1": "Cerchi che crescono sotto il puntatore"
         },
         "generics": {
@@ -1679,7 +1679,7 @@
           },
           "callout2": {
             "heading": "Una volta per elemento, e solo input noti",
-            "p1": "Una direttiva si può applicare una sola volta allo stesso elemento. I suoi input sono controllati come quelli di un componente: nomi sconosciuti e tipi sbagliati sono errori di compilazione."
+            "p1": "Una direttiva si può applicare una sola volta allo stesso elemento. I suoi input sono controllati come quelli di un componente: nomi sconosciuti e tipi sbagliati sono errori di compilazione. Lo è anche applicarla a un elemento per cui la sua classe non è scritta."
           }
         },
         "summary": {
@@ -7361,6 +7361,10 @@
     "[TypeChecker] [(value)] binds the input \"value\" and its event \"valueChange\", which QuantityLabelComponent does not both declare: declare a model with @Model, or an input and an event with these names.": {
       "cause": "Il componente o la direttiva non dichiara l’input, o il suo evento di cambiamento.",
       "fix": "Dichiara il model con @Model, oppure il @Property o l’@Event che manca."
+    },
+    "Type 'HTMLDivElement' does not satisfy the expected type 'HTMLInputElement'.": {
+      "cause": "Sul selettore di una direttiva: è applicata a un elemento per cui la sua classe non è scritta, class MaskDirective extends CustomDirective<HTMLInputElement>. TypeScript elenca poi i membri che mancano all’elemento.",
+      "fix": "Applicala all’elemento indicato dalla classe, o allarga l’argomento di CustomDirective se la direttiva funziona anche sugli altri: un’unione (HTMLInputElement | HTMLTextAreaElement), o HTMLElement per qualsiasi elemento."
     },
     "Type 'string' does not satisfy the expected type 'number'.": {
       "cause": "Un valore statico, sempre una stringa, legato a un input di un altro tipo (un’unione di letterali accetta i valori statici che elenca).",

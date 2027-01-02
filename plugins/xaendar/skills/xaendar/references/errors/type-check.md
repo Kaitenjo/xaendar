@@ -189,6 +189,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** The `to` of `@@routerLink` or `@@prefetch` matches no route of the table registered (`Register`). The closest path is written only when it is a typing mistake away; a computed part reads `${number}`. `router.navigate('/usres/42')` in code gives the error of TypeScript instead, whose type names `No route matches "/usres/42"`.
 - **Fix:** Fix the target, or add the route to the table. Never widen the target to `string` nor cast it.
 
+### `Type 'HTMLDivElement' does not satisfy the expected type 'HTMLInputElement'.`
+
+- **Cause:** On the selector of a directive: it is applied to an element its class is not written for, class MaskDirective extends CustomDirective<HTMLInputElement>. TypeScript then lists the members the element misses.
+- **Fix:** Apply it to the element the class names, or widen the argument of CustomDirective when the directive works on the others too: a union (HTMLInputElement | HTMLTextAreaElement), or HTMLElement for any element.
+
 ### `Type 'string' does not satisfy the expected type 'number'.`
 
 - **Cause:** A static value, always a string, bound to an input of another type (a static value is checked as its literal, so a union of literals takes the values it lists).

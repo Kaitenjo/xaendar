@@ -1653,7 +1653,7 @@
         },
         "svgElements": {
           "title": "SVG elements",
-          "p1": "The argument of <code>CustomDirective</code> can be any element type. A directive meant for SVG circles gets the SVG API of the circle, such as its animated radius, without casts.",
+          "p1": "The argument of <code>CustomDirective</code> can be any element type. A directive meant for SVG circles gets the SVG API of the circle, such as its animated radius, without casts. Applied to any other element, it does not compile. One written for <code>HTMLElement</code>, or with no argument, goes on every element.",
           "example1": "Circles growing under the pointer"
         },
         "generics": {
@@ -1679,7 +1679,7 @@
           },
           "callout2": {
             "heading": "Once per element, and only known inputs",
-            "p1": "A directive can be applied once to the same element. Its inputs are checked like those of a component: unknown names and wrong types are compile errors."
+            "p1": "A directive can be applied once to the same element. Its inputs are checked like those of a component: unknown names and wrong types are compile errors. So is applying it to an element its class is not written for."
           }
         },
         "summary": {
@@ -7361,6 +7361,10 @@
     "[TypeChecker] [(value)] binds the input \"value\" and its event \"valueChange\", which QuantityLabelComponent does not both declare: declare a model with @Model, or an input and an event with these names.": {
       "cause": "The component or the directive does not declare the input, or its event of change.",
       "fix": "Declare the model with @Model, or the missing @Property or @Event."
+    },
+    "Type 'HTMLDivElement' does not satisfy the expected type 'HTMLInputElement'.": {
+      "cause": "On the selector of a directive: it is applied to an element its class is not written for, class MaskDirective extends CustomDirective<HTMLInputElement>. TypeScript then lists the members the element misses.",
+      "fix": "Apply it to the element the class names, or widen the argument of CustomDirective when the directive works on the others too: a union (HTMLInputElement | HTMLTextAreaElement), or HTMLElement for any element."
     },
     "Type 'string' does not satisfy the expected type 'number'.": {
       "cause": "A static value, always a string, bound to an input of another type (a union of literals takes the static values it lists).",

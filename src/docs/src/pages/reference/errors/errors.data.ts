@@ -935,6 +935,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
+    message: "Type 'HTMLDivElement' does not satisfy the expected type 'HTMLInputElement'.",
+    page: 'directives/custom'
+  },
+  {
+    phase: 'TypeChecker',
     message: "Type 'string' does not satisfy the expected type 'number'.",
     page: 'components/inputs'
   },

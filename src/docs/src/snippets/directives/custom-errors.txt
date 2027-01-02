@@ -5,5 +5,8 @@
 [TypeChecker] Unknown property "shade" on @@exTint (TintDirective has no @Property with this name).
 ----> shade="red"
 
-<p @@exGrow(scale="{ 'big' }")>…</p>
-[Ln 2, Col 25] - Type 'string' does not satisfy the expected type 'number'.
+<p @@exGrow(scale="{ 2 }")>…</p>
+[Ln 2, Col 6] - Type 'HTMLParagraphElement' does not satisfy the expected type 'SVGCircleElement'.
+
+<circle @@exGrow(scale="{ 'big' }") />
+[Ln 2, Col 18] - Type 'string' does not satisfy the expected type 'number'.

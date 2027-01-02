@@ -785,6 +785,53 @@ describe('getTemplateDiagnostics of the handler of an event', () => {
   });
 });
 
+describe('getTemplateDiagnostics of the element of a directive', () => {
+  beforeAll(() => {
+    project.write('src/elements/xaendar.json', JSON.stringify({ customElements: ['ui-*'] }));
+    project.write('src/elements/directives.ts', [
+      'import { Directive, InputSignal, Property } from \'@xaendar/core\';',
+      'class Base<T extends Element = Element> { get element(): T { return null!; } }',
+      '@Directive({ selector: \'mask\' }) export class Mask extends Base<HTMLInputElement> {}',
+      '@Directive({ selector: \'field\' }) export class Field extends Base<HTMLInputElement | HTMLTextAreaElement> {}',
+      '@Directive({ selector: \'dot\' }) export class Dot<T> extends Base<SVGCircleElement> { @Property() accessor of!: InputSignal<T>; }',
+      '@Directive({ selector: \'box\' }) export class Box extends Base<HTMLElement> {}',
+      '@Directive({ selector: \'any\' }) export class Any extends Base {}',
+      '@Directive({ selector: \'every\' }) export class Every<T extends HTMLElement> extends Base<T> {}',
+      ''
+    ].join('\n'));
+  });
+
+  /**
+   * The errors of a template importing the directives, as the text they are on and their message.
+   */
+  const check = async (content: string) => {
+    const source = `@import { Mask, Field, Dot, Box, Any, Every } from './directives';\n@import { Child } from '../child';\n${content}`;
+    return getTemplateDiagnostics(await analyzeTemplate(project.path('src/elements/app.html'), source, new Map([[project.path('src/app.ts'), ['App']]])))
+      .filter(({ category }) => category === DiagnosticCategory.Error)
+      .map(({ span, message }) => [source.slice(span.start, span.end), message]);
+  };
+
+  it.each([
+    ['<div @@mask></div>', 'mask', 'HTMLDivElement', 'HTMLInputElement'],
+    ['<p @if (title) { @@mask }></p>', 'mask', 'HTMLParagraphElement', 'HTMLInputElement'],
+    ['<select @@field></select>', 'field', 'HTMLSelectElement', 'HTMLInputElement | HTMLTextAreaElement'],
+    ['<p @@dot(of="a")></p>', 'dot', 'HTMLParagraphElement', 'SVGCircleElement'],
+    ['<my-child label="a" @@mask />', 'mask', 'Child', 'HTMLInputElement']
+  ])('rejects %s on the selector of the directive, naming both types before what TypeScript adds', async (template, selector, actual, expected) => {
+    expect((await check(template)).map(([written, message]) => [written, message.split('\n')[0]])).toEqual([[selector, `Type '${actual}' does not satisfy the expected type '${expected}'.`]]);
+  });
+
+  it.each([
+    '<input @@mask @@field @@box @@any @@every />',
+    '<textarea @@field></textarea>',
+    '<svg><circle @@dot(of="a") @@box @@any @@every /></svg>',
+    '<my-child label="a" @@box @@any />',
+    '<ui-field @@mask></ui-field>'
+  ])('accepts %s', async template => {
+    expect(await check(template)).toEqual([]);
+  });
+});
+
 describe('getTemplateDiagnostics of two components of one file', () => {
   it('checks each template against its component, on a shim of its own', async () => {
     project.write('src/pair.ts', [

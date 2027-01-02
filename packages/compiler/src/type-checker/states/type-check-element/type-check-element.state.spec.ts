@@ -20,6 +20,7 @@ const metadata = (properties: Record<string, ComponentPropertyMetadata>, events:
   type: 'component',
   className: 'MyEl',
   selector: 'my-el',
+  modulePath: '/src/my-el.ts',
   properties: new Map(Object.entries(properties)),
   events: new Map(Object.entries(events).map(([name, type]) => [name, { type }]))
 }) as unknown as ComponentMetadata;
@@ -28,6 +29,7 @@ const directiveMetadata = (properties: Record<string, ComponentPropertyMetadata>
   type: 'directive',
   className: 'MyDirective',
   selector: 'myDirective',
+  modulePath: '/src/my.directive.ts',
   properties: new Map(Object.entries(properties)),
   events: new Map(Object.entries(events).map(([name, type]) => [name, { type }]))
 }) as unknown as DirectiveMetadata;
@@ -40,9 +42,15 @@ const runChecking = (strictEvents: boolean, template: string, ...imports: Array<
   return typeCheckElement(parse(template), processNode, context);
 };
 
+/**
+ * Tells whether a line checks the element a directive is applied to: every directive has one, left out but in the specs
+ * checking it.
+ */
+const checksElement = ({ text }: Line) => text.trim().startsWith('(null! as ') && text.includes('extends { element: infer Type }');
+
 // The checks of the names of the native events are left out, but in the specs checking them (`runStrict`)
-const run = (template: string, ...imports: Array<ComponentMetadata | DirectiveMetadata>): Line[] => runChecking(false, template, ...imports);
-const runStrict = (template: string, ...imports: Array<ComponentMetadata | DirectiveMetadata>): Line[] => runChecking(true, template, ...imports);
+const run = (template: string, ...imports: Array<ComponentMetadata | DirectiveMetadata>): Line[] => runChecking(false, template, ...imports).filter(written => !checksElement(written));
+const runStrict = (template: string, ...imports: Array<ComponentMetadata | DirectiveMetadata>): Line[] => runChecking(true, template, ...imports).filter(written => !checksElement(written));
 
 const text = (lines: Line[]) => lines.map(l => l.text);
 
@@ -301,7 +309,7 @@ describe('typeCheckElement', () => {
       context.addImport(metadata({ label: new ComponentPropertyMetadata('label', 'string') }), directiveMetadata({ tip: new ComponentPropertyMetadata('tip', 'string') }));
       const template = '<my-el @if (user()) { label="{ user().name }" } @@myDirective(@if (user()) { tip="{ user().name }" })></my-el>';
 
-      expect(text(typeCheckElement(parse(template), processNode, context))).toEqual([
+      expect(text(typeCheckElement(parse(template), processNode, context).filter(written => !checksElement(written)))).toEqual([
         'const __if7_user = root.user();',
         'if ((root.user(), __if7_user)) {',
         '  {',
@@ -1287,6 +1295,35 @@ describe('typeCheckElement directives', () => {
 
   it('throws when a directive applied inside a conditional binding is not imported', () => {
     expect(() => run('<div @if (cond()) { @@myDirective }></div>')).toThrow('@@myDirective selector is not associated to any Directive imported in the template');
+  });
+});
+
+describe('typeCheckElement, the element of a directive', () => {
+  const check = (template: string, ...imports: Array<ComponentMetadata | DirectiveMetadata>) => {
+    const context = new TypeCheckContext();
+    context.addImport(...imports);
+    context.addCustomElementPatterns('ui-*');
+    return typeCheckElement(parse(template), processNode, context).filter(checksElement);
+  };
+  const expected = (directive: string) => `satisfies ${directive} extends { element: infer Type } ? globalThis.HTMLElement extends Type ? unknown : Type : unknown;`;
+  const generic = <Metadata extends ComponentMetadata | DirectiveMetadata>(owner: Metadata) => ({ ...owner, typeParameters: [{ name: 'A' }, { name: 'B' }] }) as Metadata;
+
+  it('is checked against the type the directive is written for, on the selector of the directive', () => {
+    const [written] = check('<input @@myDirective />', directiveMetadata({}));
+
+    expect(written.text).toBe(`(null! as (globalThis.HTMLElementTagNameMap extends { 'input': infer Type } ? Type : globalThis.HTMLElement)) ${expected('import(\'/src/my.directive\').MyDirective')}`);
+    expect(written.mappings).toEqual([expect.objectContaining({ original: { start: 9, end: 20 } })]);
+  });
+
+  it('is the class of a component, any standing for the type parameters', () => {
+    const [written] = check('<my-el @@myDirective></my-el>', generic(metadata({})), generic(directiveMetadata({})));
+
+    expect(written.text).toBe(`(null! as import('/src/my-el').MyEl<any, any>) ${expected('import(\'/src/my.directive\').MyDirective<any, any>')}`);
+  });
+
+  it('is not checked when its type is not known, nor for a structural directive', () => {
+    expect(check('<ui-field @@myDirective></ui-field>', directiveMetadata({}))).toEqual([]);
+    expect(check('<p *myDirective></p>', directiveMetadata({}))).toEqual([]);
   });
 });
 

@@ -42,7 +42,7 @@ import { castExpression } from '../../utils/cast/cast.utils';
 import { typeCheckExhaustiveDefault, typeCheckSwitchHeader } from '../../utils/exhaustive-switch/exhaustive-switch.utils';
 import { indentLines, line, mapped, mappedSegments, parenthesized, plain } from '../../utils/line-builder/line-builder.utils';
 import { mappedCaseValue, mappedCondition, mappedInterpolation, mappedRenderedValue, narrowingOptions } from '../../utils/mapped-expression/mapped-expression.utils';
-import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
+import { getElementType, getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
 import { declareNarrowedSignals, narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
 import { toSingleLine } from '../../utils/single-line/single-line.utils';
@@ -468,7 +468,9 @@ function describeDuplicateAttribute(tagName: string, attribute: AttributeNode, p
  * are then checked like the ones of a component, except that an event not declared as an `@Event` of the
  * directive is a native event of the element it is applied to, since its listener is attached to the element.
  *
- * A structural directive is checked the same way, except that it declares neither events nor conditional bindings.
+ * The element must be one the directive is written for (see {@link typeCheckDirectiveElement}). A structural directive is
+ * checked the same way, except that it declares neither events nor conditional bindings, and has no element: it decides
+ * whether there is one.
  *
  * @param directives - The directive and structural directive nodes applied to the element.
  * @param element - The element the directives are applied to, whose tag name the error messages read.
@@ -529,6 +531,7 @@ function typeCheckDirectives(directives: (DirectiveNode | StructuralDirectiveNod
     }
 
     const directiveLines = [
+      ...(type === ASTNodeType.Directive ? typeCheckDirectiveElement(directive.selectorSpan, element, declaredMetadata, nativeEvents, context) : []),
       ...typeCheckComponentAttributes(attributes, metadata, context, element),
       ...typeCheckComponentEvents(events, metadata, nativeEvents, context),
       ...conditionalBindingLines
@@ -543,6 +546,46 @@ function typeCheckDirectives(directives: (DirectiveNode | StructuralDirectiveNod
   }
 
   return lines;
+}
+
+/**
+ * Checks that the element a directive is applied to is one the directive is written for: the type its class gives to
+ * `CustomDirective`, read from its `element`. A directive written for any element, an `HTMLElement` or an `Element`, is
+ * accepted on every one, an SVG element too, which is no `HTMLElement`: the conditional type compares nothing then. Nor is
+ * anything compared on an element whose type is not known, a custom element of another library.
+ *
+ * @example
+ * // <div @@exMask> with `class MaskDirective extends CustomDirective<HTMLInputElement>`:
+ * // Type 'HTMLDivElement' does not satisfy the expected type 'HTMLInputElement'.
+ *
+ * @param selectorSpan - The span of the selector of the directive, where the error is reported.
+ * @param element - The element.
+ * @param metadata - The metadata of the directive.
+ * @param nativeEvents - What types the native events of the element, which tells whether it is a foreign one.
+ * @param context - The context of the scope of the element.
+ * @returns The line of the check, none when the type of the element is not known.
+ */
+function typeCheckDirectiveElement(selectorSpan: Span, element: ElementNode, metadata: ComponentOrDirectiveMetadata, { foreign }: NativeEvents, context: TypeCheckContext): Line[] {
+  if (foreign) {
+    return [];
+  }
+
+  const component = context.getImportBySelector(getElementSelector(element));
+  const elementType = component ? getAnyInstanceType(component) : getElementType(getElementNamespace(element.tagName, context.namespace), element.tagName);
+
+  return [line(`(null! as ${elementType}) `, mapped(`satisfies ${getAnyInstanceType(metadata)} extends { element: infer Type } ? globalThis.HTMLElement extends Type ? unknown : Type : unknown;`, selectorSpan))];
+}
+
+/**
+ * Returns the type of the instances of the class of a component or of a directive, a generic one with `any` for each of
+ * its type parameters.
+ *
+ * @param metadata - The metadata of the component or of the directive.
+ * @returns The type.
+ */
+function getAnyInstanceType(metadata: ComponentOrDirectiveMetadata): string {
+  const type = getOwnerType(metadata, false);
+  return metadata.typeParameters ? `${type}<${metadata.typeParameters.map(() => 'any').join(', ')}>` : type;
 }
 
 /**
