@@ -9,6 +9,12 @@
 # - `open-vsx` publishes the same file on Open VSX, once the owner has given it a token: until then it says so and ends;
 # - `docs` deploys the documentation.
 #
+# With `candidate` it publishes the packages of that release to be tried first, as 1.6.0-rc.<number of the run>, under the
+# tag `next` of npm: who asks for no version keeps the last release. It makes the same checks and no commit nor tag, and the
+# last three jobs do not run: the extension is in the artifact `packages`, to be installed by hand. Stopped halfway, its
+# failed jobs are run again. The release then starts with the same bump, as if there had been no candidate. npm takes a
+# candidate for the first release of a new package, so prepare:npm comes before it, within the same 2 days.
+#
 # Set up once:
 # - The environment release: deployment branches restricted to main (Settings → Environments → release → Deployment
 #   branches and tags → Selected branches and tags: main). The `if` on main below is in this file, which a branch can
@@ -52,6 +58,10 @@ on:
         # comes first, since it is the one releasing no version nobody chose
         options: [none, patch, minor, major]
         required: true
+      candidate:
+        description: Publish it first as a version to try (1.6.0-rc.9, under the tag next of npm), without commit, tag, extension and documentation
+        type: boolean
+        default: false
 
 # One release at a time, never cancelled halfway
 concurrency:
@@ -109,9 +119,10 @@ jobs:
 
       # The input reaches the script through the environment, never pasted into the command
       - name: Build and pack the packages
-        run: npm run deploy -- "--bump=$BUMP" --job=pack
+        run: npm run deploy -- "--bump=$BUMP" "--candidate=$CANDIDATE" --job=pack
         env:
           BUMP: ${{ inputs.bump }}
+          CANDIDATE: ${{ inputs.candidate }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: packages
@@ -143,9 +154,11 @@ jobs:
       # Trusted publishing on npm
       id-token: write
     steps:
-      # The whole history and the tags: tag-release refuses a tag that already exists
+      # The whole history and the tags: tag-release refuses a tag that already exists. A candidate pushes nothing: no step of
+      # it has the token that could
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: ${{ !inputs.candidate }}
           fetch-depth: 0
 
       # No registry-url: it would set NODE_AUTH_TOKEN to the token of GitHub, which npm would try instead of OIDC
@@ -176,9 +189,10 @@ jobs:
 
       # Not npm run deploy, which compiles the scripts with the TypeScript of the lockfile
       - name: Release
-        run: node schematics/src/deploy.ts "--bump=$BUMP" --job=release
+        run: node schematics/src/deploy.ts "--bump=$BUMP" "--candidate=$CANDIDATE" --job=release
         env:
           BUMP: ${{ inputs.bump }}
+          CANDIDATE: ${{ inputs.candidate }}
 
   # The VS Code extension, published by vsce, which brings packages of its own: in an environment npm publishes nothing for
   extension:
@@ -187,8 +201,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: marketplace
-    # Releases only from main
-    if: github.ref == 'refs/heads/main'
+    # Releases only from main, and no candidate
+    if: github.ref == 'refs/heads/main' && !inputs.candidate
     permissions:
       contents: read
       # Trusted Publishing on the VS Code Marketplace
@@ -225,8 +239,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: marketplace
-    # Releases only from main
-    if: github.ref == 'refs/heads/main'
+    # Releases only from main, and no candidate
+    if: github.ref == 'refs/heads/main' && !inputs.candidate
     permissions:
       contents: read
     steps:
@@ -253,5 +267,6 @@ jobs:
   docs:
     name: Documentation
     needs: release
+    if: ${{ !inputs.candidate }}
     uses: ./.github/workflows/docs.yml
     secrets: inherit

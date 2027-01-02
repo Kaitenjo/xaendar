@@ -80,6 +80,11 @@ describe('prepare-npm', () => {
     expect(output).toContain('@xaendar/core: its trusted publisher taken away');
   });
 
+  it('keeps a publisher which published a candidate alone, and no other candidate', () => {
+    expect(prepare([], { ...REGISTRY, candidates: { '@xaendar/forms': WORKFLOW_USER } }).output).not.toContain('@xaendar/forms');
+    expect(prepare([], { ...REGISTRY, candidates: { '@xaendar/forms': 'owner' } }).output).toContain('@xaendar/forms: its trusted publisher taken away');
+  });
+
   it('takes away the publisher of the workflow alone from a package with others', () => {
     const others = [{ ...PUBLISHER, id: 'one', file: 'publish.yml' }, { ...PUBLISHER, id: 'two', repository: 'someone/xaendar' }];
     const { output, writes, registry } = prepare(['--go'], { ...REGISTRY, publishers: { '@xaendar/core': others, '@xaendar/forms': [...others, PUBLISHER] } });
@@ -105,6 +110,7 @@ describe('prepare-npm', () => {
   it.each([
     ['whoami undefined', 'You are not logged in to npm', 'ENEEDAUTH'],
     ['view @xaendar/core@>=0.0.0-0 _npmUser', 'npm does not tell the versions of @xaendar/core', 'E503'],
+    ['view @xaendar/forms@next _npmUser', 'npm does not tell the candidate of @xaendar/forms', 'E503'],
     ['trust list @xaendar/core', 'npm does not tell the trusted publishers of @xaendar/core', 'E503'],
     ['stage publish @xaendar/router', 'npm stage publish --access public failed', 'E500'],
     ['stage list', 'npm does not list the staged versions', 'E500']

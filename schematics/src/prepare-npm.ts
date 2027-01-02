@@ -106,6 +106,23 @@ function readVersionUsers(name: string): string[] | undefined {
 }
 
 /**
+ * Tells whether the last candidate of a package came out of the workflow. {@link readVersionUsers} does not tell it: a range
+ * matches a pre-release of its own `major.minor.patch` alone, so `>=0.0.0-0` leaves out `1.6.0-rc.9`.
+ *
+ * @param name - The name of the package, which npm has.
+ * @returns `true` when it did, `false` for a package with no candidate too.
+ */
+function hasWorkflowCandidate(name: string): boolean {
+  const { status, stdout, stderr } = askNpm(`view ${name}@next _npmUser --json`);
+  if (status !== 0) {
+    return stderr.includes('code E404') ? false : stop(`npm does not tell the candidate of ${name}: ${stderr}`);
+  }
+
+  // Some versions of npm print nothing for a tag a package does not have
+  return stdout.trim() !== '' && JSON.parse(stdout) === WORKFLOW_USER;
+}
+
+/**
  * Reads the trusted publishers of a package. npm asks the second factor even to read them, which it does only when its
  * output goes to the terminal: the command then runs there once, and is read after, npm asking nothing more for the five
  * minutes it offers.
@@ -131,8 +148,8 @@ function readPublishers(name: string): Publisher[] {
 
 /**
  * Finds what the packages lack. A trusted publisher is kept when it is the one of {@link WORKFLOW} and a version came out
- * of a workflow: npm stops honouring, without a word, one that published nothing in its first 2 days, and lists it as the
- * others.
+ * of a workflow, a candidate too: npm stops honouring, without a word, one that published nothing in its first 2 days, and
+ * lists it as the others.
  *
  * @param packageJsons - The packages.
  * @param renewed - The names of the packages whose publisher is made again in any case.
@@ -150,7 +167,7 @@ async function findPreparations(packageJsons: readonly PackageJson[], renewed: r
 
     const publishers = readPublishers(name);
     const own = publishers.find(({ repository, file, environment }) => repository === WORKFLOW.repository && file === WORKFLOW.file && environment === WORKFLOW.environment);
-    if (!own?.permissions?.includes('createPackage') || !users.includes(WORKFLOW_USER) || renewed.includes(name)) {
+    if (!own?.permissions?.includes('createPackage') || renewed.includes(name) || !users.includes(WORKFLOW_USER) && !hasWorkflowCandidate(name)) {
       preparations.push({ name, missing: undefined, revoked: (own ?? (publishers.length === 1 ? publishers[0] : undefined))?.id });
     }
 

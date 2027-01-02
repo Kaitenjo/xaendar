@@ -44,9 +44,20 @@ describe('release.yml', () => {
   });
 
   it('runs in the jobs with the credentials scripts Node runs alone', () => {
-    expect(JOBS.get('release')).toContain('node schematics/src/deploy.ts "--bump=$BUMP" --job=release');
+    expect(JOBS.get('release')).toContain('node schematics/src/deploy.ts "--bump=$BUMP" "--candidate=$CANDIDATE" --job=release');
     for (const script of ['deploy', 'checkout-release', 'check-release', 'publish', 'update-version', 'release-changelog', 'check-packed', 'commit-release', 'tag-release', 'publish-open-vsx']) {
       expect([script, collectPackages(join(import.meta.dirname, `${script}.ts`))]).toEqual([script, []]);
     }
+  });
+
+  it('gives a candidate no token to push with, and runs none of the jobs after its packages', () => {
+    for (const job of ['pack', 'release']) {
+      expect(JOBS.get(job)).toContain('"--candidate=$CANDIDATE"');
+      expect(JOBS.get(job)).toContain('CANDIDATE: ${{ inputs.candidate }}');
+    }
+
+    expect(JOBS.get('release')).toContain('persist-credentials: ${{ !inputs.candidate }}');
+    expect(JOBS.get('release')).not.toMatch(/GITHUB_TOKEN|GH_TOKEN|github\.token/);
+    expect(Array.from(JOBS).filter(([, text]) => /^ {4}if: .*!inputs\.candidate/m.test(text)).map(([name]) => name)).toEqual(['extension', 'open-vsx', 'docs']);
   });
 });

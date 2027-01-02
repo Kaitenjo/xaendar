@@ -55,6 +55,11 @@ type DeployArguments = {
   bump: string;
 
   /**
+   * Whether it publishes a version to try before the release, `1.6.0-rc.9`.
+   */
+  candidate: boolean;
+
+  /**
    * The job of `release.yml` whose steps run, every step without one.
    */
   job?: Job;
@@ -69,12 +74,15 @@ type DeployArguments = {
  *
  * Any other argument, or one given twice, stops the release: `--bump none`, `--bumb=none`, or
  * `npm run deploy --bump=none`, whose `--bump` npm keeps for itself (`npm_config_bump`) without the `--`, as it does
- * with `--job` (`npm_config_job`).
+ * with `--job` (`npm_config_job`) and `--candidate` (`npm_config_candidate`).
+ *
+ * `--candidate=true` publishes a version to try before the release, `1.6.0-rc.9`, under the tag `next` of npm. It is refused
+ * with `none`, which has no version to number, and without `--job`: its number is the one of the run of `release.yml`.
  *
  * @returns The arguments.
  */
 function readArguments(): DeployArguments {
-  for (const name of ['bump', 'job']) {
+  for (const name of ['bump', 'candidate', 'job']) {
     if (process.env[`npm_config_${name}`] !== undefined) {
       console.error(`❌ npm took --${name} for itself: pass it after --, as in npm run deploy -- --bump=none`);
       process.exit(1);
@@ -85,8 +93,9 @@ function readArguments(): DeployArguments {
   const bumps = args.filter(argument => argument.startsWith('--bump='));
   const jobs = args.filter(argument => argument.startsWith('--job='));
   const job = JOBS.find(name => jobs[0] === `--job=${name}`);
-  if (bumps.length !== 1 || jobs.length !== (job ? 1 : 0) || bumps.length + jobs.length !== args.length) {
-    console.error(`❌ Missing or invalid arguments: ${args.join(' ')}\n   The release needs --bump=<value>, with one of ${BUMPS.join(', ')}, and may take --job=<name>, with one of ${JOBS.join(', ')}, each once`);
+  const candidates = args.filter(argument => argument === '--candidate=true' || argument === '--candidate=false');
+  if (bumps.length !== 1 || jobs.length !== (job ? 1 : 0) || candidates.length > 1 || bumps.length + jobs.length + candidates.length !== args.length) {
+    console.error(`❌ Missing or invalid arguments: ${args.join(' ')}\n   The release needs --bump=<value>, with one of ${BUMPS.join(', ')}, and may take --candidate=<true or false> and --job=<name>, with one of ${JOBS.join(', ')}, each once`);
     process.exit(1);
   }
 
@@ -96,7 +105,13 @@ function readArguments(): DeployArguments {
     process.exit(1);
   }
 
-  return { bump, job };
+  const candidate = candidates[0] === '--candidate=true';
+  if (candidate && (bump === 'none' || !job)) {
+    console.error('❌ A candidate is published by release.yml alone, with the bump of the release it tries: one stopped halfway is finished by running its failed jobs again');
+    process.exit(1);
+  }
+
+  return { bump, candidate, job };
 }
 
 /**
@@ -146,15 +161,18 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  * The other checks are the CI (`ci.yml`), which runs before; the packages are tried by `pack` once their files can no
  * longer change, and the extension is published by two jobs of its own, one per registry.
  *
- * @param bump - The part of the version to increase, or `none`.
- * @param job - The job of `release.yml` whose steps run, every step without one.
+ * A candidate has the same checks, and no step writing on the repository: neither commit, tag, lockfile nor changelog. `main`
+ * stays at the version before, so the release that follows takes the same bump, and the catalog of the Claude plugin, read
+ * from `main`, never names a candidate.
+ *
+ * @param args - The arguments of the release.
  * @returns The steps.
  */
-function listSteps(bump: string, job?: Job): DeployStep[] {
+function listSteps({ bump, candidate, job }: DeployArguments): DeployStep[] {
   const checkRelease = schematic('Check where the release starts from', 'check-release', [`--bump=${bump}`]);
   const checkPublishers = schematic('Check that npm lets the packages be published', 'publish', ['--check']);
   const checkChangelog = schematic('Check the changes to write into the changelog', 'release-changelog', ['--check', `--bump=${bump}`]);
-  const version = bump === 'none' ? [] : [schematic('Update the version', 'update-version', [`--bump=${bump}`])];
+  const version = bump === 'none' ? [] : [schematic('Update the version', 'update-version', [`--bump=${bump}`, ...candidate ? ['--candidate'] : []])];
   const changelog = schematic('Write the changelog', 'release-changelog');
   // The root depends on no package of the repository: only the new version is written, and nothing is installed
   const lockfile: DeployStep = { label: 'Update the lockfile', command: 'npm', args: ['i', '--package-lock-only', '--ignore-scripts'], cwd: REPOSITORY_ROOT };
@@ -173,6 +191,12 @@ function listSteps(bump: string, job?: Job): DeployStep[] {
     schematic('Tag the release', 'tag-release'),
     schematic('Publish the packages', 'publish')
   ];
+
+  if (candidate) {
+    return job === 'pack'
+      ? [checkRelease, checkChangelog, ...version, ...pack]
+      : [checkRelease, checkPublishers, ...version, schematic('Check the packages packed', 'check-packed'), schematic('Publish the packages', 'publish')];
+  }
 
   switch (job) {
     case 'pack':
@@ -223,27 +247,77 @@ function runStep(step: DeployStep, index: number, count: number, left: string): 
 }
 
 /**
+ * Reads the version of the root `package.json`, the one the release has written.
+ *
+ * @returns The version.
+ */
+function readVersion(): string {
+  const { version } = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'package.json'), { encoding: 'utf-8' })) as { version: string };
+  return version;
+}
+
+/**
  * Writes the command creating the page of the release on GitHub, which tells those who follow the repository of the new
  * version. The owner runs it: created by a workflow, the page would be signed by `github-actions`.
  *
  * @returns The command.
  */
 function createAnnouncement(): string {
-  const { version } = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'package.json'), { encoding: 'utf-8' })) as { version: string };
+  const version = readVersion();
   return `gh release create xaendar--v${version} --verify-tag --title ${version} --notes ${CHANGELOG_URL}`;
 }
 
 /**
+ * Writes the commands trying a candidate, in a project, in a new one and in VS Code, whose extension it does not publish. They
+ * name its version, never `next`: the tag stays on the last candidate once the release is out. The artifact goes into a folder of
+ * its own, from whichever folder: a release does not start from a repository with its files in it.
+ *
+ * @returns The commands.
+ */
+function createTrial(): string {
+  const { GITHUB_RUN_ID, GITHUB_REPOSITORY } = process.env;
+  const version = readVersion();
+  return [
+    `npx @xaendar/cli@${version} update ${version}`,
+    `npm create xaendar@${version} my-app`,
+    `gh run download ${GITHUB_RUN_ID} --repo ${GITHUB_REPOSITORY} --name packages --dir candidate && code --install-extension candidate/extension.vsix`
+  ].join('\n   ');
+}
+
+/**
+ * Tells what the release leaves when it stops at a step.
+ *
+ * @param args - The arguments of the release.
+ * @param steps - Its steps.
+ * @param index - The position of the step, from 0.
+ * @returns The end of the sentence saying where it stopped.
+ */
+function describeLeft({ bump, candidate, job }: DeployArguments, steps: readonly DeployStep[], index: number): string {
+  if (candidate) {
+    // Its job run again cannot tell what the one before published
+    return job === 'release' && index === steps.length - 1 ? ': running the failed jobs again finishes the candidate, or a new one takes its place once main has moved on' : '';
+  }
+
+  const commit = steps.findIndex(({ label }) => label === COMMIT_STEP);
+  return commit >= 0 && index > commit ? ', its commit made: --bump=none finishes it' : bump === 'none' ? '' : ', having pushed and published nothing';
+}
+
+/**
  * Releases the packages, the VS Code extension and the tag of the version, step after step (see `listSteps`), and ends
- * with the command for the owner to announce it. The `deploy` script of the root `package.json` compiles the
- * schematics first, then runs this one.
+ * with the command for the owner to announce it, or with the ones to try a candidate. The `deploy` script of the root
+ * `package.json` compiles the schematics first, then runs this one.
  */
 function deploy(): void {
-  const { bump, job } = readArguments();
-  const steps = listSteps(bump, job);
-  const commit = steps.findIndex(({ label }) => label === COMMIT_STEP);
+  const args = readArguments();
+  const { candidate, job } = args;
+  const steps = listSteps(args);
   for (let i = 0; i < steps.length; i++) {
-    runStep(steps[i], i, steps.length, commit >= 0 && i > commit ? ', its commit made: --bump=none finishes it' : bump === 'none' ? '' : ', having pushed and published nothing');
+    runStep(steps[i], i, steps.length, describeLeft(args, steps, i));
+  }
+
+  if (candidate && job === 'release') {
+    console.log(`\n✅ Candidate published, under the tag next of npm. To try it:\n   ${createTrial()}`);
+    return;
   }
 
   console.log(job === 'pack' ? '\n✅ Packages packed' : `\n✅ Release completed. Its page on GitHub is left to the owner:\n   ${createAnnouncement()}`);

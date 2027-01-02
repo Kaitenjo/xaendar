@@ -62,6 +62,26 @@ function checkAuth(): void {
 }
 
 /**
+ * Tells whether a version is a candidate, `1.6.0-rc.9`, published to be tried before the release.
+ *
+ * @param version - The version.
+ * @returns `true` when it is.
+ */
+function isCandidate(version: string): boolean {
+  return version.includes('-');
+}
+
+/**
+ * Tells how a publication stopped halfway goes on: it skips the packages already on npm.
+ *
+ * @param version - The version published.
+ * @returns The end of a sentence.
+ */
+function describeFinish(version: string): string {
+  return isCandidate(version) ? 'the failed jobs of the workflow, run again, finish the candidate (start a new one if main has moved on)' : '--bump=none finishes the release';
+}
+
+/**
  * Groups the packages to publish so that each group comes after the packages of the release its own ones depend on,
  * their peers (optional ones included) counted: npm makes a version the latest as soon as it serves it, so a package
  * served before the exact versions it pins would not install until they follow. Packages that depend on each other, or
@@ -93,9 +113,10 @@ function groupByDependencies(packages: readonly PackedPackage[]): PackedPackage[
  *
  * @param ask - Asks it once: gives the answer, or `undefined` when npm failed, having shown why.
  * @param failure - What the release stops for when no attempt gets an answer.
+ * @param version - The version published.
  * @returns The answer.
  */
-async function askNpm<T>(ask: () => T | undefined, failure: string): Promise<T> {
+async function askNpm<T>(ask: () => T | undefined, failure: string, version: string): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     const answer = ask();
     if (answer !== undefined) {
@@ -103,7 +124,7 @@ async function askNpm<T>(ask: () => T | undefined, failure: string): Promise<T> 
     }
 
     if (attempt === ATTEMPTS) {
-      console.error(`❌ ${failure}, after ${ATTEMPTS} attempts. Once npm answers, --bump=none finishes the release`);
+      console.error(`❌ ${failure}, after ${ATTEMPTS} attempts. Once npm answers, ${describeFinish(version)}`);
       process.exit(1);
     }
 
@@ -129,13 +150,13 @@ function isServed(name: string, version: string): Promise<boolean> {
 
     console.error(stderr);
     return undefined;
-  }, `npm does not tell whether ${name}@${version} is published`);
+  }, `npm does not tell whether ${name}@${version} is published`, version);
 }
 
 /**
  * Publishes a package packed, the tarball itself: what `check-install` tried. A version npm accepted before is as good
  * as published, although it may not serve it yet: by the run of the release that stopped, or by an attempt whose answer
- * was lost on the way.
+ * was lost on the way. A candidate goes under the tag `next`: `latest`, which who asks for no version installs, stays where it is.
  *
  * The terminal stays the one of npm, which asks there for the second factor of who releases from a computer: only the
  * errors it writes are read, then shown.
@@ -146,15 +167,16 @@ function isServed(name: string, version: string): Promise<boolean> {
  */
 async function publish(name: string, version: string, file: string): Promise<void> {
   console.log(`🚀 Publishing ${name}...`);
+  const tag = isCandidate(version) ? ' --tag=next' : '';
   const message = await askNpm(() => {
-    const { status, stderr } = spawnSync(`npm publish ${file} --access public --loglevel=notice`, { shell: true, encoding: 'utf-8', stdio: ['inherit', 'inherit', 'pipe'] });
+    const { status, stderr } = spawnSync(`npm publish ${file} --access public${tag} --loglevel=notice`, { shell: true, encoding: 'utf-8', stdio: ['inherit', 'inherit', 'pipe'] });
     if (stderr.includes('You cannot publish over the previously published versions')) {
       return `⏭️  npm has already accepted ${name}@${version}\n`;
     }
 
     console.error(stderr);
     return status === 0 ? `✅ ${name} published successfully\n` : undefined;
-  }, `Failed to publish ${name}@${version}`);
+  }, `Failed to publish ${name}@${version}`, version);
   console.log(message);
 }
 
@@ -179,7 +201,8 @@ async function waitUntilServed(versions: Map<string, string>): Promise<void> {
     }
 
     if (Date.now() > end) {
-      console.error(`❌ npm accepted these packages and does not serve them yet: ${Array.from(versions, ([name, version]) => `${name}@${version}`).join(', ')}. Once it does, --bump=none finishes the release`);
+      const [version] = versions.values();
+      console.error(`❌ npm accepted these packages and does not serve them yet: ${Array.from(versions, ([name, version]) => `${name}@${version}`).join(', ')}. Once it does, ${describeFinish(version)}`);
       process.exit(1);
     }
 
@@ -192,7 +215,7 @@ async function waitUntilServed(versions: Map<string, string>): Promise<void> {
  * Publishes the tarballs `pack-projects` left to the npm registry, a group of packages once npm serves the ones it
  * depends on (see {@link groupByDependencies}).
  * A package whose version is already on the registry is skipped, so a release stopped at a later step can run again
- * (`npm run deploy -- --bump=none`) without failing here.
+ * (`npm run deploy -- --bump=none`, or the failed jobs again for a candidate) without failing here.
  *
  * Exits the process with code `1` if any package fails to publish, or is not served.
  *

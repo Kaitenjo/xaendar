@@ -16,22 +16,24 @@ const PACKAGES = {
 };
 
 /**
- * Publishes {@link PACKAGES} at the version 1.6.0.
+ * Publishes {@link PACKAGES}.
  *
  * @param registry - What the registry holds, and how it fails.
  * @param env - The variables of the environment.
- * @returns What the script printed, and the commands of npm it ran.
+ * @param version - The version of the packages.
+ * @returns What the script printed, the commands of npm it ran and the tags of the versions published.
  */
-function publish(registry: Partial<Registry> = {}, env: Record<string, string> = {}): ScriptResult & { commands: string[] } {
+function publish(registry: Partial<Registry> = {}, env: Record<string, string> = {}, version = '1.6.0'): ScriptResult & Pick<Registry, 'commands' | 'tags'> {
   const { read, run } = createRepository({
     'registry.json': JSON.stringify(registry),
     'output/extension.vsix': '',
     // Among its files, some before its package.json
-    ...Object.fromEntries(Object.entries(PACKAGES).map(([name, dependencies]) => [`output/xaendar-${name}-1.6.0.tgz`, createTarball({ name: `@xaendar/${name}`, version: '1.6.0', ...dependencies }, { LICENSE: 'MIT', 'dist/index.js': 'export {};'.repeat(100) })]))
+    ...Object.fromEntries(Object.entries(PACKAGES).map(([name, dependencies]) => [`output/xaendar-${name}-${version}.tgz`, createTarball({ name: `@xaendar/${name}`, version, ...dependencies }, { LICENSE: 'MIT', 'dist/index.js': 'export {};'.repeat(100) })]))
   });
   // The tests may run in a workflow themselves
   const result = run('publish.ts', [], { PUBLISH_PAUSE: '1', ACTIONS_ID_TOKEN_REQUEST_URL: '', ...env });
-  return { ...result, commands: (JSON.parse(read('registry.json')) as Registry).commands };
+  const { commands, tags } = JSON.parse(read('registry.json')) as Registry;
+  return { ...result, commands, tags };
 }
 
 /**
@@ -141,6 +143,25 @@ describe('publish', () => {
     expect(output).toContain(`${message}, after 3 attempts. Once npm answers, --bump=none finishes the release`);
     expect(targetsOf(commands, command).filter(name => name === 'types')).toHaveLength(3);
     expect(targetsOf(commands, 'publish')).not.toContain('core');
+  });
+
+  it('publishes a candidate under the tag next, and a release under latest', () => {
+    const tagsOf = (version: string, tag: string) => Object.fromEntries(Object.keys(PACKAGES).map(name => [`@xaendar/${name}@${version}`, tag]));
+
+    expect(publish().tags).toEqual(tagsOf('1.6.0', 'latest'));
+    expect(publish({}, {}, '1.6.0-rc.9').tags).toEqual(tagsOf('1.6.0-rc.9', 'next'));
+  });
+
+  it.each<[string, Partial<Registry>]>([
+    ['view', { errors: { 'view @xaendar/types@1.6.0-rc.9': ['E500', 'E500', 'E500'] } }],
+    ['publish', { errors: { 'publish @xaendar/types@1.6.0-rc.9': ['E500', 'E500', 'E500'] } }],
+    ['serve', { delays: { '@xaendar/types@1.6.0-rc.9': 1e9 } }]
+  ])('tells how to finish a candidate npm fails to %s, whose version no release has', (_, registry) => {
+    const { status, output } = publish(registry, { PUBLISH_PATIENCE: '1' }, '1.6.0-rc.9');
+
+    expect(status).toBe(1);
+    expect(output).toContain('the failed jobs of the workflow, run again, finish the candidate');
+    expect(output).not.toContain('--bump=none');
   });
 
   it('checks, publishing nothing, that npm lets the workflow publish each package', () => {

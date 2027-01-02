@@ -11,6 +11,16 @@ export type Registry = {
   packages: Record<string, string[]>;
 
   /**
+   * The candidates, under the tag `next`, by the name of their package: the user each was published by.
+   */
+  candidates: Record<string, string>;
+
+  /**
+   * The tags the versions were published under, `@xaendar/core@1.6.0`.
+   */
+  tags: Record<string, string>;
+
+  /**
    * The trusted publishers, by the name of their package.
    */
   publishers: Record<string, Array<{ id: string, repository: string, file: string, environment: string, permissions: string[] }>>;
@@ -72,7 +82,7 @@ function readPackageJson(): { name: string, version: string } {
  * @param args - Its arguments.
  */
 function prepare(registry: Registry, registryPath: string, command: string, args: readonly string[]): void {
-  const { packages, publishers, staged, errors, commands } = registry;
+  const { packages, candidates, publishers, staged, errors, commands } = registry;
   const local = command === 'publish' || args[0] === 'publish' ? readPackageJson() : undefined;
   const line = [command, ...local ? [...command === 'stage' ? args.slice(0, 1) : [], local.name] : args.filter(argument => !argument.startsWith('--'))].join(' ');
   commands.push(line);
@@ -87,7 +97,10 @@ function prepare(registry: Registry, registryPath: string, command: string, args
         break;
 
       case 'view': {
-        const users = packages[args[0].slice(0, args[0].lastIndexOf('@'))];
+        const at = args[0].lastIndexOf('@');
+        const target = args[0].slice(0, at);
+        // As npm does: the range of every version leaves the candidates out
+        const users = args[0].slice(at + 1) === 'next' ? candidates[target] && [candidates[target]] : packages[target];
         missing = !users;
         // As npm does: one value alone is not in an array
         output = JSON.stringify(users?.length === 1 ? users[0] : users);
@@ -144,8 +157,8 @@ function prepare(registry: Registry, registryPath: string, command: string, args
  * @param args - Its arguments.
  */
 function npm(registryPath: string, command: string, ...args: string[]): void {
-  const registry: Registry = { packages: {}, publishers: {}, staged: [], accepted: {}, delays: {}, errors: {}, commands: [], ...existsSync(registryPath) ? JSON.parse(readFileSync(registryPath, 'utf-8')) as Partial<Registry> : {} };
-  const { accepted, delays, errors, commands } = registry;
+  const registry: Registry = { packages: {}, candidates: {}, tags: {}, publishers: {}, staged: [], accepted: {}, delays: {}, errors: {}, commands: [], ...existsSync(registryPath) ? JSON.parse(readFileSync(registryPath, 'utf-8')) as Partial<Registry> : {} };
+  const { accepted, delays, errors, commands, tags } = registry;
   if (command === 'trust' || command === 'stage' || args.includes('--dry-run') || args.includes('_npmUser')) {
     return prepare(registry, registryPath, command, args);
   }
@@ -164,6 +177,7 @@ function npm(registryPath: string, command: string, ...args: string[]): void {
     accepted[target]--;
   } else if (!error && command === 'publish') {
     accepted[target] ??= delays[target] ?? 0;
+    tags[target] ??= args.find(argument => argument.startsWith('--tag='))?.slice('--tag='.length) ?? 'latest';
   }
 
   writeFileSync(registryPath, JSON.stringify(registry));

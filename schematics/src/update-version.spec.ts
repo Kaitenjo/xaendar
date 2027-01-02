@@ -4,7 +4,7 @@ import { createRepository, removeRepositories } from './testing/release-reposito
 afterEach(removeRepositories);
 
 describe('update-version', () => {
-  it.each([['patch', '1.5.3'], ['minor', '1.6.0'], ['major', '2.0.0']])('writes every version check-release reads, for a %s', (bump, version) => {
+  it.each([['patch', '1.5.3'], ['minor', '1.6.0'], ['major', '2.0.0'], ['minor', '1.6.0-rc.9', '--candidate']])('writes every version check-release reads, for a %s (%s)', (bump, version, ...candidate) => {
     const repository = createRepository({
       'package.json': '{ "version": "1.5.2" }',
       'packages/cli/package.json': JSON.stringify({
@@ -17,7 +17,7 @@ describe('update-version', () => {
       '.claude-plugin/marketplace.json': '{ "plugins": [{ "source": { "ref": "xaendar--v1.5.2" } }] }'
     });
 
-    expect(repository.run('update-version.ts', [`--bump=${bump}`]).status).toBe(0);
+    expect(repository.run('update-version.ts', [`--bump=${bump}`, ...candidate], { GITHUB_RUN_NUMBER: '9' }).status).toBe(0);
     expect(JSON.parse(repository.read('packages/cli/package.json'))).toEqual({
       version,
       dependencies: { '@xaendar/internals': version, vite: '^8.4.2' },
@@ -33,6 +33,15 @@ describe('update-version', () => {
     const { status, output } = repository.run('update-version.ts');
     expect(status).toBe(1);
     expect(output).toContain('npm run update:version -- --bump=patch');
+    expect(repository.read('package.json')).toBe('{ "version": "1.5.2" }');
+  });
+
+  it.each(['', '9; true'])('writes nothing for a candidate whose run has the number "%s"', number => {
+    const repository = createRepository({ 'package.json': '{ "version": "1.5.2" }' });
+
+    const { status, output } = repository.run('update-version.ts', ['--bump=minor', '--candidate'], { GITHUB_RUN_NUMBER: number });
+    expect(status).toBe(1);
+    expect(output).toContain('GITHUB_RUN_NUMBER');
     expect(repository.read('package.json')).toBe('{ "version": "1.5.2" }');
   });
 });

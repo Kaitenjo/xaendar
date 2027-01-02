@@ -65,13 +65,15 @@ export class Version {
  * - `patch`: Increments patch only (e.g. 1.2.3 → 1.2.4).
  *
  * @param bump - The version component to increment: `'major'`, `'minor'`, or `'patch'`.
+ * @param candidate - The number of the candidate, for a version to try before that one (`1.6.0-rc.9`): written in the files to
+ *                    be packed and never committed, since {@link Version} reads no such version.
  *
  * @throws Will throw if `../package.json` or any sub-package JSON cannot be read or written.
  *
  * @example
  * updateVersion('patch'); // bumps patch across all packages
  */
-function updateVersion(bump: 'major' | 'minor' | 'patch'): void {
+function updateVersion(bump: 'major' | 'minor' | 'patch', candidate?: string): void {
   console.log(`\nStarting version bump: [${bump.toUpperCase()}]\n`);
 
   const mainPackageJsonPath = '../package.json';
@@ -97,7 +99,7 @@ function updateVersion(bump: 'major' | 'minor' | 'patch'): void {
       break;
   }
 
-  const nextVersion = version.toString();
+  const nextVersion = `${version}${candidate ? `-rc.${candidate}` : ''}`;
   console.log(`Root package: ${previousVersion} → ${nextVersion}`);
 
   writeFileSync(mainPackageJsonPath, JSON.stringify({ ...mainPackageJson, version: nextVersion }, null, 2));
@@ -176,5 +178,25 @@ function parseBump(): 'patch' | 'minor' | 'major' {
   return value;
 }
 
+/**
+ * Reads the number of the candidate, with `--candidate`: the one of the run of `release.yml`, which its jobs share and
+ * keep when they run again, so that what one published is skipped by the next. Exits the process with code `1` out of a run.
+ *
+ * @returns The number, or `undefined` for a release.
+ */
+function readCandidate(): string | undefined {
+  if (!process.argv.includes('--candidate')) {
+    return undefined;
+  }
+
+  const number = process.env['GITHUB_RUN_NUMBER'];
+  if (!number || !/^\d+$/.test(number)) {
+    console.error('❌ A candidate takes its number from the run of release.yml (GITHUB_RUN_NUMBER)');
+    process.exit(1);
+  }
+
+  return number;
+}
+
 const bump = parseBump();
-updateVersion(bump);
+updateVersion(bump, readCandidate());
