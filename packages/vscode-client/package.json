@@ -43,8 +43,8 @@
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": false,
-      "description": "The templates of a project are read with the compiler extensions its packages and its xaendar.json name, whose code runs in the editor: trust the folder to turn the extension on."
+      "supported": "limited",
+      "description": "The templates of a project are read with the compiler extensions its packages and its xaendar.json name, whose code runs in the editor: trust the folder to start the language server. Until then the templates have their colors and what VS Code gives HTML."
     }
   },
   "contributes": {

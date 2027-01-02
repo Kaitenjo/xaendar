@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { ExtensionContext } from 'vscode';
+import { type ExtensionContext, workspace } from 'vscode';
 import { LanguageClient, type LanguageClientOptions, type ServerOptions, TransportKind } from 'vscode-languageclient/node';
 import { TEMPLATE_LANGUAGE } from './constants/template-language.const';
 import { registerHtmlFeatures } from './html-features/html-features';
@@ -12,13 +12,28 @@ import { onceXaendarIsUsed } from './xaendar-files/xaendar-files';
 let client: LanguageClient | null = null;
 
 /**
- * Gives the templates the features of HTML, and starts the language server once the workspace uses Xaendar: in the other
- * projects its process, more than 150 MB, would have nothing to do.
+ * Gives the templates the features of HTML, and starts the language server once the user trusts the workspace: it runs the
+ * compiler extensions of the project. Without the trust nothing registered here may run code of the project.
  *
  * @param context - The context of the extension.
  */
 export function activate(context: ExtensionContext): void {
-  context.subscriptions.push(registerHtmlFeatures(), registerTagClosing(), onceXaendarIsUsed(() => startServer(context)));
+  context.subscriptions.push(registerHtmlFeatures(), registerTagClosing());
+  if (workspace.isTrusted) {
+    waitForXaendar(context);
+  } else {
+    context.subscriptions.push(workspace.onDidGrantWorkspaceTrust(() => waitForXaendar(context)));
+  }
+}
+
+/**
+ * Starts the language server once the workspace uses Xaendar: in the other projects its process, more than 150 MB, would
+ * have nothing to do.
+ *
+ * @param context - The context of the extension.
+ */
+function waitForXaendar(context: ExtensionContext): void {
+  context.subscriptions.push(onceXaendarIsUsed(() => startServer(context)));
 }
 
 /**

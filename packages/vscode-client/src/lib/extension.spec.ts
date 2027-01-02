@@ -8,8 +8,11 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   stop: vi.fn(),
   LanguageClient: vi.fn(),
-  onceXaendarIsUsed: vi.fn()
+  onceXaendarIsUsed: vi.fn(),
+  workspace: { isTrusted: true, onDidGrantWorkspaceTrust: vi.fn() }
 }));
+
+vi.mock('vscode', () => ({ workspace: mocks.workspace }));
 
 vi.mock('vscode-languageclient/node', () => ({
   TransportKind: { ipc: 1 },
@@ -28,6 +31,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
   context.subscriptions.length = 0;
+  mocks.workspace.isTrusted = true;
   mocks.start.mockResolvedValue(undefined);
   mocks.stop.mockResolvedValue(undefined);
   mocks.onceXaendarIsUsed.mockImplementation((start: () => void) => {
@@ -65,6 +69,30 @@ describe('extension', () => {
 
     expect(mocks.LanguageClient).not.toHaveBeenCalled();
     expect(deactivate()).toBeUndefined();
+  });
+
+  it('starts the server of a folder not trusted once it is, giving its templates the features of HTML meanwhile', async () => {
+    mocks.workspace.isTrusted = false;
+    mocks.workspace.onDidGrantWorkspaceTrust.mockReturnValue('waiting for the trust');
+    const { activate } = await import('./extension');
+
+    activate(context);
+
+    expect(context.subscriptions).toEqual(['html features', 'tag closing', 'waiting for the trust']);
+    expect(mocks.onceXaendarIsUsed).not.toHaveBeenCalled();
+    expect(mocks.LanguageClient).not.toHaveBeenCalled();
+
+    const [granted] = mocks.workspace.onDidGrantWorkspaceTrust.mock.calls[0];
+    granted();
+
+    expect(mocks.start).toHaveBeenCalledOnce();
+    expect(context.subscriptions).toContain('waiting');
+  });
+
+  it('declares that a folder not trusted limits it, instead of turning it off', () => {
+    const { capabilities } = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf-8'));
+
+    expect(capabilities.untrustedWorkspaces.supported).toBe('limited');
   });
 
   it('leaves no promise rejected when the server cannot start, which the client tells', async () => {

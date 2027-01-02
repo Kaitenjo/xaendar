@@ -11,7 +11,7 @@ Language support for [Xaendar](https://github.com/Kaitenjo/xaendar) templates, t
 - The completions, the hover, the outline, the Emmet abbreviations, the closing and the renaming of the tags of VS Code for HTML.
 - Design tokens (`tokens` in `xaendar.json`): completion, values on hover, definition and warnings, in the templates and in the stylesheets.
 
-The extension activates on templates, TypeScript and CSS (Sass, Less, Stylus and PostCSS too) files, and starts its language server only where it finds an `xaendar.json`, a template or a component file.
+The extension activates on templates, TypeScript and CSS (Sass, Less, Stylus and PostCSS too) files, and starts its language server only where it finds an `xaendar.json`, a template or a component file. In a folder you have not trusted the server stays off, since it runs the compiler extensions of the project: the templates keep their colors and what VS Code gives HTML, and are not formatted.
 
 ## Settings
 

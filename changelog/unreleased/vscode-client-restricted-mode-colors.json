@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "vscode-client"
+  ],
+  "en": "In a folder you have not trusted the templates keep their colors in VS Code, with the closing of the tags and the completions of HTML: only the language server, which runs code of the project, waits for the trust. They are not formatted until then.",
+  "it": "In una cartella a cui non hai dato la fiducia i template mantengono i colori in VS Code, con la chiusura dei tag e i completamenti dell'HTML: solo il language server, che esegue codice del progetto, aspetta la fiducia. Fino ad allora non si formattano."
+}
