@@ -102,7 +102,7 @@ describe('pwa', () => {
     expect(read('index.html')).toContain('href="/app/manifest.webmanifest"');
     expect(read(Object.keys(files).find(url => url.startsWith('index-'))!)).toContain('/app/service-worker.js');
     expect(read('service-worker.js')).toContain('mine');
-    expect(printed[0]).toBe('[pwa] Every visitor downloads big.png in advance (2.1 MB): add it to "exclude" if the application can do without it offline.');
+    expect(printed[0]).toBe('[pwa] Every visitor downloads big.png in advance (2.1 MB): add it to "exclude" if the application can do without it offline, or to "include" if it needs it.');
   });
 
   it('gives the module of the project the constants and the variables of the environment the pages have', async () => {
@@ -180,6 +180,53 @@ describe('pwa', () => {
     expect(await stored({})).toEqual(['LOGO.PNG', 'PAGE.HTML']);
     expect(await stored({ pages: 'network' })).toEqual(['LOGO.PNG']);
     expect((await run(root, { exclude: ['PAGE.HTML'] })).worker().excludedPages).toEqual(['PAGE.HTML']);
+  });
+
+  it('stores the files of any type "include" names, but the ones "exclude" does and what no host serves', async () => {
+    const root = project({
+      'public/models/a.glb': 'a', 'public/models/old.glb': 'old', 'public/guide.pdf': 'pdf', 'public/_headers': 'h', 'public/docs/LICENSE': 'mit', 'public/about.html': 'about'
+    });
+    const stored = async (options: PwaOptions) => Object.keys((await run(root, options)).worker().files).filter(url => !/^(?:assets|images)\/|^icon|^manifest/.test(url));
+    expect(await stored({})).toEqual(['about.html', './']);
+    expect(await stored({ include: ['models/**', '**/*.pdf'], exclude: ['models/old.glb'] })).toEqual(['about.html', 'guide.pdf', './', 'models/a.glb']);
+    // Neither the worker itself nor `_headers` and `.well-known`
+    expect(await stored({ include: ['**'] })).toEqual(['about.html', 'docs/LICENSE', 'guide.pdf', './', 'models/a.glb', 'models/old.glb', 'robots.txt']);
+    expect(await stored({ include: ['**'], pages: 'network', offline: 'about.html', exclude: ['**/*.html', '*.txt'] })).toEqual(['about.html', 'docs/LICENSE', 'guide.pdf', 'models/a.glb', 'models/old.glb']);
+  });
+
+  it('takes a large file "include" names as chosen', async () => {
+    const root = project({ 'public/big.glb': 'x'.repeat(2_100_000) });
+    expect((await run(root, { include: ['*.glb'] })).printed).toEqual([expect.stringContaining('stores 7 files')]);
+  });
+
+  it('cuts the files in parts only in a build with "include"', async () => {
+    const root = project({ 'public/a.mp3': 'a' });
+    expect((await run(root)).read('service-worker.js')).not.toContain('content-range');
+    expect((await run(root, { include: ['*.mp3'] })).read('service-worker.js')).toContain('content-range');
+  });
+
+  it('tells the files the application may ask for which are not stored', async () => {
+    const files = { 'public/words.txt': 'of the site', 'public/sitemap.xml': 'x', 'public/data/words.txt': 'a', 'public/app.js.map': '{}', 'public/app.js.gz': 'z', 'public/_redirects': '/', 'public/a.glb': 'a' };
+    const root = project(files);
+    const told = async (options?: PwaOptions) => (await run(root, options)).printed.slice(1);
+    expect(await told()).toEqual(['[pwa] Not stored, they need the network: a.glb, data/words.txt. Add them to "include" to have them offline, to "exclude" otherwise']);
+    expect(await told({ include: ['a.glb'], exclude: ['data/**'] })).toEqual([]);
+    for (const name of ['b', 'c', 'd', 'e', 'f']) {
+      writeFileSync(join(root, `public/${name}.glb`), name);
+    }
+
+    expect(await told()).toEqual([expect.stringContaining('network: a.glb, b.glb, c.glb, d.glb, data/words.txt and 2 more. Add')]);
+  });
+
+  it('warns about the patterns of "include" which find no file', async () => {
+    const root = project({ 'public/models/a.glb': 'a', 'public/help/a.html': 'help' });
+    const warned = async (options: PwaOptions) => (await run(root, options)).printed.filter(message => message.includes('matches no file'));
+    const advice = 'write "models/**" for the files of a folder, "**/*.glb" for the ones of a type in any folder.';
+    expect(await warned({ include: ['models', '*.glb', 'models/**', 'help/**'], exclude: ['models/**', 'gone/**'] })).toEqual([
+      `[pwa] "include" has "models", which matches no file to store: ${advice}`,
+      `[pwa] "include" has "*.glb", which matches no file to store: ${advice}`
+    ]);
+    expect(await warned({ include: ['help/**', 'models/**'], pages: 'network' })).toEqual(['[pwa] "include" has "help/**", which matches no file to store: the pages of the server are never stored.']);
   });
 
   it('opens the page of each folder of a build with none at its root', async () => {

@@ -168,4 +168,6 @@ Serve un progetto con `xd add pwa`, le due icone e il pulsante di aggiornamento,
 - [ ] iPhone, Safari: Condividi, Aggiungi alla schermata Home; l'app installata si apre in modalità aereo.
 - [ ] Safari e Firefox su computer (qui provato solo Chromium): offline funziona; rilasciata una nuova versione con una
       scheda aperta, compare l'avviso e «Aggiorna» ricarica la pagina con la versione nuova al primo clic.
+- [ ] iPhone e Mac, Safari: un `.mp3` e un `.mp4` indicati in `include` si riproducono in modalità aereo, anche spostandosi avanti
+      (qui provati audio e video in Chromium e Firefox, e l'audio in WebKitGTK, che non chiede i file a pezzi).
 - [ ] App installata lasciata aperta sul telefono, poi una nuova versione: l'avviso compare entro un'ora, o riaprendola.

@@ -6719,7 +6719,7 @@
           "li1": "<strong>nel browser</strong>: ogni pagina si apre, qualunque sia il suo URL, e più in fretta anche con la rete, perché niente aspetta il server. In una build con più pagine HTML ogni URL apre la sua (<code>about.html</code> anche per <code>/about</code>), altrimenti l’<code>index.html</code> della cartella più vicina;",
           "li2": "<strong>sul server</strong>, o prerenderizzata: le pagine arrivano sempre dalla rete, e senza rete il loro posto lo prende <code>offline.html</code>. Non vengono mai salvate: possono contenere i dati di una persona, che nel frattempo può essere uscita dal suo account;",
           "li3": "<strong>i dati di un’API</strong>: mai salvati, per lo stesso motivo. Senza rete le richieste falliscono, come senza service worker.",
-          "p2": "Vengono scaricati in anticipo solo i tipi di file di cui è fatta una pagina: HTML, script, fogli di stile, JSON, WebAssembly, immagini e font. Per tutti gli altri serve la rete: audio e video, un <code>.pdf</code>, un modello 3D, le source map e ciò che leggono solo server e motori di ricerca, come <code>robots.txt</code>."
+          "p2": "Vengono scaricati in anticipo solo i tipi di file di cui è fatta una pagina: HTML, script, fogli di stile, JSON, WebAssembly, immagini e font. Per tutti gli altri serve la rete, a meno che non li indichi <code>include</code>, qui sotto: audio e video, un <code>.pdf</code>, un modello 3D. <code>xd build</code> elenca quelli rimasti fuori, tranne le source map e ciò che leggono solo server e motori di ricerca, come <code>robots.txt</code>."
         },
         "updates": {
           "title": "Una nuova versione",
@@ -6732,10 +6732,11 @@
           "p1": "Al posto di <code>true</code>, <code>pwa</code> accetta un oggetto:",
           "li1": "<code>serverPaths</code>: i percorsi a cui risponde il server, in un’applicazione renderizzata nel browser, come un logout o un file che genera. Ogni altro percorso apre l’applicazione. <code>*</code> sta per un segmento, <code>**</code> per qualsiasi numero;",
           "li2": "<code>exclude</code>: i file della build da non scaricare in anticipo, scritti allo stesso modo. Una pagina tra questi arriva dal server, e ha bisogno della rete. <code>xd build</code> avvisa dei file oltre i 2 MB;",
-          "li3": "<code>offline</code>: la pagina mostrata senza rete da un progetto che renderizza sul server, o con <code>pages</code> qui sotto;",
-          "li4": "<code>worker</code>: il modulo aggiunto al service worker, di default <code>src/service-worker.ts</code>;",
-          "li5": "<code>file</code>: il nome del service worker, di default <code>service-worker.js</code>, sempre nella cartella principale della build. Un’applicazione che ne aveva già uno, di un altro strumento, scrive qui il suo nome, così quello nuovo ne prende il posto. Dopo, non cambiarlo mai.",
-          "li6": "<code>pages</code>: <code>\"network\"</code> quando il server o una CDN cambia l’<code>index.html</code> della build, con il nome dell’utente, un nonce o uno script suo. Le pagine arrivano allora dalla rete, come quelle renderizzate sul server, che non hanno bisogno di questa impostazione."
+          "li3": "<code>include</code>: i file di qualsiasi altro tipo da scaricare in anticipo, scritti allo stesso modo: <code>models/**</code> per quelli di una cartella, <code>**/*.pdf</code> per un tipo di file in qualsiasi cartella. Se un file è in entrambi, vince <code>exclude</code>. Audio e video si riproducono così anche offline, e un documento si apre da un link; un link con <code>download</code>, invece, in Chrome chiede sempre il file alla rete;",
+          "li4": "<code>offline</code>: la pagina mostrata senza rete da un progetto che renderizza sul server, o con <code>pages</code> qui sotto;",
+          "li5": "<code>worker</code>: il modulo aggiunto al service worker, di default <code>src/service-worker.ts</code>;",
+          "li6": "<code>file</code>: il nome del service worker, di default <code>service-worker.js</code>, sempre nella cartella principale della build. Un’applicazione che ne aveva già uno, di un altro strumento, scrive qui il suo nome, così quello nuovo ne prende il posto. Dopo, non cambiarlo mai.",
+          "li7": "<code>pages</code>: <code>\"network\"</code> quando il server o una CDN cambia l’<code>index.html</code> della build, con il nome dell’utente, un nonce o uno script suo. Le pagine arrivano allora dalla rete, come quelle renderizzate sul server, che non hanno bisogno di questa impostazione."
         },
         "worker": {
           "title": "Aggiungere codice al service worker",
@@ -8638,9 +8639,13 @@
       "cause": "Al web app manifest manca qualcosa che i browser chiedono: un nome, uno <code>start_url</code>, un <code>display</code> da applicazione, icone da 192 e 512 pixel, che non siano solo <code>maskable</code> o <code>monochrome</code>. Ogni riga del messaggio ne indica una. L’applicazione funziona, anche offline, ma non si installa.",
       "fix": "Aggiungi quello che indica il messaggio: per un’icona, il file nella cartella pubblica e la sua voce in <code>icons</code>, senza <code>purpose</code>; un’icona <code>maskable</code> va in una voce a parte."
     },
-    "[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to \"exclude\" if the application can do without it offline.": {
-      "cause": "Il service worker salva ogni file della build, e questo supera i 2 MB.",
-      "fix": "Aggiungi il suo percorso a <code>exclude</code> di <code>pwa</code> in <code>xaendar.json</code>, oppure lascialo se l’applicazione ne ha bisogno offline."
+    "[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to \"exclude\" if the application can do without it offline, or to \"include\" if it needs it.": {
+      "cause": "Il service worker salva ogni file della build che può servire a una pagina, e questo supera i 2 MB.",
+      "fix": "Aggiungi il suo percorso a <code>exclude</code> di <code>pwa</code> in <code>xaendar.json</code>, oppure a <code>include</code> se l’applicazione ne ha bisogno offline: un file scelto lì non dà avvisi."
+    },
+    "[pwa] \"include\" has \"models\", which matches no file to store: write \"models/**\" for the files of a folder, \"**/*.glb\" for the ones of a type in any folder.": {
+      "cause": "Un modello di <code>include</code> in <code>pwa</code> non trova nessun file nella build, quindi non viene salvato niente in più. Il confronto è con l’intero percorso di un file: <code>models</code> non indica il contenuto della cartella, e <code>*.glb</code> cerca solo in quella principale. Non prende mai nemmeno le pagine di un server, un nome senza estensione nella cartella principale o uno che inizia con un punto.",
+      "fix": "Scrivi <code>models/**</code> per i file di una cartella, <code>**/*.glb</code> per un tipo di file in qualsiasi cartella, oppure togli il modello."
     },
     "Cannot find offline.html, the \"offline\" page of the plugin pwa, in <path>: write it in the public folder.": {
       "cause": "<code>offline</code> di <code>pwa</code> indica una pagina che la build non ha.",

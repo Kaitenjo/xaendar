@@ -31,6 +31,13 @@ export type PwaOptions = {
    */
   readonly exclude?: readonly string[];
   /**
+   * The files of the build downloaded in advance besides the types of file a page is made of, whatever theirs, written as `exclude`,
+   * which wins over it: `models/**` for the files of a folder, `**\/*.pdf` for the ones of a type in any folder. Audio and video then
+   * play offline too. The names without an extension in the root (`_headers`) and what starts with a dot are never stored, nor are the
+   * pages of a server.
+   */
+  readonly include?: readonly string[];
+  /**
    * A module added to the service worker, for what it does not do: push notifications, the answers of an API stored. Relative to
    * the root of Vite. Defaults to `service-worker.ts` (or `.js`), there or in its `src`, when there is one. Its `fetch` listeners run
    * first: a request they answer is theirs.

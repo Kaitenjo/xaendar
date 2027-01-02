@@ -4,7 +4,7 @@ import { build, type HtmlTagDescriptor, type Plugin, type ResolvedConfig, type R
 import type { AppManifest } from '../types/app-manifest.type';
 import type { PwaOptions } from '../types/pwa-options.type';
 import type { WorkerConfig } from '../types/worker-config.type';
-import { hash, isHtml, listBuildFiles, listExcludedPages, listFolders } from '../utils/build-files/build-files.utils';
+import { createMatcher, hash, isHtml, listBuildFiles, listExcludedPages, listFolders, listMissingFiles, listUnusedPatterns } from '../utils/build-files/build-files.utils';
 import { checkManifest } from '../utils/manifest-check/manifest-check.utils';
 import { patternToRegExp } from '../utils/path-pattern/path-pattern.utils';
 import { findWorkerModule } from '../utils/worker-module/worker-module.utils';
@@ -55,7 +55,7 @@ const LARGE_FILE = 2_000_000;
  *
  * export default defineConfig({ plugins: [pwa({ serverPaths: ['api/**'] })] });
  */
-export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, manifest: writtenManifest = 'manifest.webmanifest', file = 'service-worker.js', remove = false }: PwaOptions = {}): Plugin {
+export function pwa({ pages, offline, serverPaths = [], exclude = [], include = [], worker, manifest: writtenManifest = 'manifest.webmanifest', file = 'service-worker.js', remove = false }: PwaOptions = {}): Plugin {
   const manifest = writtenManifest && toBuildPath(writtenManifest);
   let config: ResolvedConfig;
 
@@ -103,6 +103,24 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
   };
 
   /**
+   * Warns about the patterns of the files stored which find none: the build would be silent, and the files missing offline.
+   *
+   * @param dir - The folder of the build.
+   * @param shell - Whether the pages of the build are stored.
+   */
+  const warnUnusedPatterns = (dir: string, shell: boolean): void => {
+    const unused = listUnusedPatterns(dir, include, shell);
+    // Of a page of the server, which the pattern does find
+    const withoutFiles = listUnusedPatterns(dir, unused, true);
+    for (const pattern of unused) {
+      const advice = withoutFiles.includes(pattern)
+        ? 'write "models/**" for the files of a folder, "**/*.glb" for the ones of a type in any folder.'
+        : 'the pages of the server are never stored.';
+      config.logger.warn(`[pwa] "include" has ${JSON.stringify(pattern)}, which matches no file to store: ${advice}`);
+    }
+  };
+
+  /**
    * Bundles the service worker, with the module of the project first: a request its listeners answer is theirs.
    *
    * @param projectWorker - The module of the project.
@@ -110,9 +128,11 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
    * @returns Its code, which reads `__PWA_CONFIG__`.
    */
   const bundleWorker = async (projectWorker: string | undefined, define?: ResolvedConfig['define']): Promise<string> => {
+    // Linked only for the files which may be asked for in parts
+    const slice = include.length ? ', slice' : '';
     const code = remove
       ? `import { removeServiceWorker } from ${JSON.stringify(findWorkerModule())};\nremoveServiceWorker(self);`
-      : `${projectWorker ? `import ${JSON.stringify(projectWorker)};\n` : ''}import { runServiceWorker } from ${JSON.stringify(findWorkerModule())};\nrunServiceWorker(self, __PWA_CONFIG__);`;
+      : `${projectWorker ? `import ${JSON.stringify(projectWorker)};\n` : ''}import { runServiceWorker${slice} } from ${JSON.stringify(findWorkerModule())};\nrunServiceWorker(self, __PWA_CONFIG__${slice});`;
     const result = await build({
       root: config.root,
       configFile: false,
@@ -202,7 +222,9 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
           return;
         }
 
-        const stored = listBuildFiles(dir, [...exclude, file], true);
+        // Read here: a plugin may add to them once the configuration is resolved
+        const patterns = { exclude: [...exclude, file], include };
+        const stored = listBuildFiles(dir, patterns, true);
         const shell = pages !== 'network' && stored.some(({ path }) => /(?:^|\/)index\.html$/.test(path));
         if (pages === 'shell' && !shell) {
           throw new Error(`The plugin pwa needs an index.html in the build for "pages": "shell", which ${dir} does not have: use "network" for pages the server answers.`);
@@ -214,15 +236,16 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
 
         const offlinePath = offline && toBuildPath(offline);
         // The pages of the server are not stored, since they may hold the data of a user
-        const files = shell ? stored : listBuildFiles(dir, [...exclude, file], false, offlinePath ? [offlinePath] : []);
+        const files = shell ? stored : listBuildFiles(dir, patterns, false, offlinePath ? [offlinePath] : []);
         const offlinePage = files.find(({ path }) => path === offlinePath);
         if (offline && !offlinePage) {
           throw new Error(`Cannot find ${offline}, the "offline" page of the plugin pwa, in ${dir}: write it in the public folder.`);
         }
 
+        const isIncluded = createMatcher(include);
         for (const { path, size } of files) {
-          if (size > LARGE_FILE) {
-            config.logger.warn(`[pwa] Every visitor downloads ${path} in advance (${(size / 1_000_000).toFixed(1)} MB): add it to "exclude" if the application can do without it offline.`);
+          if (size > LARGE_FILE && !isIncluded(path)) {
+            config.logger.warn(`[pwa] Every visitor downloads ${path} in advance (${(size / 1_000_000).toFixed(1)} MB): add it to "exclude" if the application can do without it offline, or to "include" if it needs it.`);
           }
         }
 
@@ -238,9 +261,24 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
         const version = hash(`${JSON.stringify(content)}${code}`);
         writeFileSync(join(dir, file), `const __PWA_CONFIG__=${JSON.stringify({ version, ...content })};\n${code}`);
         config.logger.info(`[pwa] ${file} stores ${files.length} files (${Math.ceil(files.reduce((total, { size }) => total + size, 0) / 1000)} kB) for the application to open offline`);
+        warnUnusedPatterns(dir, shell);
+        const missing = listMissingFiles(dir, patterns.exclude, files);
+        if (missing.length) {
+          config.logger.info(`[pwa] Not stored, they need the network: ${namePaths(missing)}. Add them to "include" to have them offline, to "exclude" otherwise`);
+        }
       }
     }
   };
+}
+
+/**
+ * Names some files in a message, the first five alone when they are more.
+ *
+ * @param paths - Their paths.
+ * @returns The names.
+ */
+function namePaths(paths: readonly string[]): string {
+  return `${paths.slice(0, 5).join(', ')}${paths.length > 5 ? ` and ${paths.length - 5} more` : ''}`;
 }
 
 /**

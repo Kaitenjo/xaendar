@@ -59,8 +59,9 @@ type StoredVersion = {
  *
  * @param scope - The global scope of the worker.
  * @param config - What the build tells about its version.
+ * @param cut - {@link slice}, which answers with a part of a file, given by a build storing what browsers ask for in parts.
  */
-export function runServiceWorker(scope: WorkerScope, { version, files: hashes, assets, pages, offline, serverPaths, excludedPages }: WorkerConfig): void {
+export function runServiceWorker(scope: WorkerScope, { version, files: hashes, assets, pages, offline, serverPaths, excludedPages }: WorkerConfig, cut?: typeof slice): void {
   const { caches } = scope;
   const base = readBase(scope);
   const prefix = cachePrefix(base);
@@ -330,14 +331,16 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     const url = toBuildUrl(address);
     if (request.mode === 'navigate') {
       if (pages === 'network') {
-        if (offlineUrl) {
+        // A document opened by a link (a PDF) is a file of the build too
+        const file = files.has(url) ? url : offlineUrl;
+        if (file) {
           event.respondWith((async () => {
             try {
               const preloaded = await event.preloadResponse;
               // Firefox gives an error response where the other browsers reject
               return preloaded && preloaded.type !== 'error' ? preloaded : await scope.fetch(request);
             } catch (error) {
-              return await read(offlineUrl) ?? Promise.reject(error);
+              return await read(file) ?? (offlineUrl ? await read(offlineUrl) : undefined) ?? Promise.reject(error);
             }
           })());
         }
@@ -370,17 +373,23 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       return;
     }
 
-    // A part of a file (a video) is no answer to store nor one the stored file is
-    if (search || request.headers.has('range')) {
+    const isStored = files.has(url);
+    const range = request.headers.get('range');
+    // A part of a file (a video) is no answer to store, and only a file stored can be cut
+    if (search || (range && !(cut && isStored))) {
       return;
     }
 
-    const isStored = files.has(url);
     if (isStored || isBuilt(url, request.destination)) {
       event.respondWith((async () => {
         // The files of the public folder keep their names from a version to the next
         const previous = (await getOlderPages()).has(clientId) ? await findPrevious() : undefined;
-        return await previous?.cache.match(url, MATCH) ?? (isStored ? await read(url) ?? scope.fetch(request) : findUnstored(request, url));
+        const file = await previous?.cache.match(url, MATCH) ?? (isStored ? await read(url) : undefined);
+        if (file) {
+          return range && cut ? cut(file, range) : file;
+        }
+
+        return isStored ? scope.fetch(request) : findUnstored(request, url);
       })());
     }
   });
@@ -406,6 +415,29 @@ export function removeServiceWorker(scope: WorkerScope): void {
       ports[0].postMessage('older');
     }
   });
+}
+
+/**
+ * Cuts the part of a file a request asks for, as a server does: `<audio>` and `<video>` ask for parts, and Safari plays nothing else.
+ *
+ * @param file - The file.
+ * @param range - The `Range` of the request.
+ * @returns The part; the whole file, as a server may answer too, for a range which is not one from a byte on, or starts past the end.
+ */
+export async function slice(file: Response, range: string): Promise<Response> {
+  const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(range) ?? [];
+  if (!from) {
+    return file;
+  }
+
+  const content = await file.blob();
+  const { size, type } = content;
+  const start = Number(from);
+  const end = Math.min(to ? Number(to) + 1 : size, size);
+  // The headers of the file are not copied: a `Content-Encoding` tells of a body already decoded. The blob gives its type
+  return start < end
+    ? new Response(content.slice(start, end, type), { status: 206, headers: { 'content-range': `bytes ${start}-${end - 1}/${size}`, 'content-length': `${end - start}` } })
+    : new Response(content);
 }
 
 /**

@@ -3,7 +3,7 @@ import type { WorkerConfig } from '../types/worker-config.type';
 import type { WorkerClient, WorkerScope } from '../types/worker-scope.type';
 import { hash } from '../utils/build-files/build-files.utils';
 import { patternToRegExp } from '../utils/path-pattern/path-pattern.utils';
-import { removeServiceWorker, runServiceWorker } from './index';
+import { removeServiceWorker, runServiceWorker, slice } from './index';
 
 const ORIGIN = 'https://site.test';
 
@@ -139,8 +139,8 @@ const config = (version: string, { files = ['./', 'assets/main.js', 'logo.svg'],
 });
 
 /** Installs and activates a version, with the files of the build. */
-async function release(version: string, options?: Options, folder?: string): Promise<Started> {
-  const worker = start(scope => runServiceWorker(scope, config(version, options, folder)), folder);
+async function release(version: string, options?: Options, folder?: string, cut?: typeof slice): Promise<Started> {
+  const worker = start(scope => runServiceWorker(scope, config(version, options, folder), cut), folder);
   await worker.send('install');
   await worker.send('activate');
   return worker;
@@ -505,6 +505,49 @@ describe('runServiceWorker', () => {
     expect(preload).toEqual(['disable']);
   });
 
+  it('opens a document of the build among the pages of the server without the network', async () => {
+    publish('/terms.pdf', 'terms', 'application/pdf');
+    for (const offline of ['offline.html', undefined]) {
+      const worker = await release('1', { files: ['terms.pdf', 'offline.html'], pages: 'network', offline });
+      const open = (url = '/terms.pdf') => worker.ask(url, { mode: 'navigate' });
+      server['/terms.pdf'] = text('terms of now');
+      expect(await read(open())).toBe('terms of now');
+      const { '/terms.pdf': _, ...others } = server;
+      server = others;
+      expect(await read(open())).toBe('terms');
+      // Removed by the browser
+      caches.stores.get('pwa|/|1')!.delete(`${ORIGIN}/terms.pdf`);
+      await (offline ? expect(read(open())).resolves.toBe('offline') : expect(open()).rejects.toThrow('Failed to fetch'));
+      publish('/terms.pdf', 'terms', 'application/pdf');
+      await caches.delete('pwa|/|1');
+    }
+  });
+
+  it('answers with a part of a file stored when the build has files asked for in parts', async () => {
+    publish('/song.mp3', '0123456789', 'audio/mpeg');
+    const files = ['./', 'song.mp3'];
+    const worker = await release('1', { files }, '/', slice);
+    const ask = (range: string, url = '/song.mp3', client?: string) => worker.ask(url, { headers: { range }, client });
+    const told = async (range: string) => {
+      const answer = (await ask(range))!;
+      return [answer.status, answer.headers.get('content-range'), answer.headers.get('content-type'), await answer.text()];
+    };
+
+    server['/song.mp3'] = text('part', 'audio/mpeg', 206);
+    expect(await told('bytes=2-4')).toEqual([206, 'bytes 2-4/10', 'audio/mpeg', '234']);
+    expect((await ask('bytes=2-4'))!.headers.get('content-length')).toBe('3');
+    expect(await told('bytes=7-')).toEqual([206, 'bytes 7-9/10', 'audio/mpeg', '789']);
+    expect(await told('bytes=7-99')).toEqual([206, 'bytes 7-9/10', 'audio/mpeg', '789']);
+    for (const range of ['bytes=-3', 'bytes=0-1,4-5', 'bytes=10-', 'bytes=5-2']) {
+      expect(await told(range)).toEqual([200, null, 'audio/mpeg', '0123456789']);
+    }
+
+    expect(ask('bytes=0-', '/other.mp3')).toBeUndefined();
+    expect(ask('bytes=0-', '/assets/other.js')).toBeUndefined();
+    caches.stores.get('pwa|/|1')!.delete(`${ORIGIN}/song.mp3`);
+    expect(await told('bytes=0-3')).toEqual([206, null, 'audio/mpeg', 'part']);
+  });
+
   it('takes over where the browser cannot ask for a page in advance', async () => {
     for (const offline of [undefined, 'logo.svg']) {
       const worker = start(scope => runServiceWorker(scope, config('1', { offline })), '/', false);
@@ -557,6 +600,18 @@ describe('the pages of the version before', () => {
     // One the browser removed
     caches.stores.get('pwa|/|1')!.delete(`${ORIGIN}${path}`);
     expect(await read(worker.ask(path, { client: 'page' }))).toBe('2');
+  });
+
+  it('get the parts of their own file', async () => {
+    const files = ['./', 'song.mp3'];
+    publish('/song.mp3', 'first', 'audio/mpeg');
+    await release('1', { files }, '/', slice);
+    clients = [{ id: 'old', type: 'window', url: `${ORIGIN}/` }];
+    publish('/song.mp3', 'second', 'audio/mpeg');
+    const worker = await release('2', { files }, '/', slice);
+    const headers = { range: 'bytes=0-2' };
+    expect(await read(worker.ask('/song.mp3', { headers, client: 'old' }))).toBe('fir');
+    expect(await read(worker.ask('/song.mp3', { headers }))).toBe('sec');
   });
 
   it('keep a script the new version leaves out, which the server wrote again', async () => {

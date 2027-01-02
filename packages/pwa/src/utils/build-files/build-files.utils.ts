@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import type { BuildFile } from '../../types/build-file.type';
+import type { PwaOptions } from '../../types/pwa-options.type';
 import { encodePath, patternToRegExp } from '../path-pattern/path-pattern.utils';
 
 /**
@@ -9,6 +10,18 @@ import { encodePath, patternToRegExp } from '../path-pattern/path-pattern.utils'
  * maps) and media, which browsers ask for in parts, are left out.
  */
 const APPLICATION_FILE = /\.(?:m?js|css|html|wasm|json|webmanifest|svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf|otf)$/i;
+
+/**
+ * What a host does not serve as a file, or a tool keeps for itself: a name starting with a dot (`.vite`) and one without an extension in
+ * the root (`_headers`, `CNAME`). Never stored, since one file the worker cannot download fails the whole installation.
+ */
+const HIDDEN_FILE = /(?:^|\/)\.|^[^./]+$/;
+
+/**
+ * What only servers, search engines and debuggers read: the texts of the root (`robots.txt`, `sitemap.xml`; the ones of a folder are the
+ * application's), source maps and the compressed copies of other files.
+ */
+const SERVER_FILE = /^[^/]*\.(?:txt|xml)$|\.(?:map|gz|br|zst)$/i;
 
 /**
  * Hashes a content.
@@ -44,23 +57,49 @@ export function listFolders(files: readonly BuildFile[]): string[] {
  * Lists the files of a build the service worker stores.
  *
  * @param dir - The folder of the build.
- * @param exclude - The patterns of the ones left out.
+ * @param patterns - The ones of the files left out and of the ones stored whatever their type: the first win.
  * @param pages - Whether its HTML files are stored: the pages of the server are not, but the ones `keep` names.
  * @param keep - The files stored whatever they are.
  * @returns The files, sorted by path.
  */
-export function listBuildFiles(dir: string, exclude: readonly string[], pages: boolean, keep: readonly string[] = []): BuildFile[] {
+export function listBuildFiles(dir: string, { exclude = [], include = [] }: Pick<PwaOptions, 'exclude' | 'include'>, pages: boolean, keep: readonly string[] = []): BuildFile[] {
   const isExcluded = createMatcher(exclude);
+  const isIncluded = createMatcher(include);
   return listPaths(dir)
-    .filter(path => {
-      const listed = isApplicationFile(path) && (pages || !isHtml(path)) && !isExcluded(path);
-      return (listed || keep.includes(path)) && statSync(join(dir, path)).isFile();
-    })
+    .filter(path => keep.includes(path) || (isStorable(path, pages) && (APPLICATION_FILE.test(path) || isIncluded(path)) && !isExcluded(path)))
     .sort()
     .map(path => {
       const content = readFileSync(join(dir, path));
       return { path, url: toUrl(path), hash: hash(content), size: content.length };
     });
+}
+
+/**
+ * Lists the files of a build an application may ask for which the service worker does not store, but the ones left out on purpose. Its
+ * pages are not among them: the server answers those.
+ *
+ * @param dir - The folder of the build.
+ * @param exclude - The patterns of the files left out.
+ * @param stored - The files stored.
+ * @returns Their paths, sorted.
+ */
+export function listMissingFiles(dir: string, exclude: readonly string[], stored: readonly BuildFile[]): string[] {
+  const isExcluded = createMatcher(exclude);
+  const known = new Set(stored.map(({ path }) => path));
+  return listPaths(dir).filter(path => !known.has(path) && isStorable(path, false) && !SERVER_FILE.test(path) && !isExcluded(path)).sort();
+}
+
+/**
+ * Finds the patterns which match no file the service worker may store, as the name of a folder alone (`models`).
+ *
+ * @param dir - The folder of the build.
+ * @param patterns - The patterns.
+ * @param pages - Whether the HTML files of the build are stored.
+ * @returns The ones with no file.
+ */
+export function listUnusedPatterns(dir: string, patterns: readonly string[], pages: boolean): string[] {
+  const paths = listPaths(dir).filter(path => isStorable(path, pages));
+  return patterns.filter(pattern => !paths.some(createMatcher([pattern])));
 }
 
 /**
@@ -77,7 +116,7 @@ export function listExcludedPages(dir: string, exclude: readonly string[], store
   // Whether the page of each folder is left out
   const folders = new Map(stored.filter(({ url }) => url.endsWith('/')).map(({ url }) => [url, false]));
   // Sorted, a folder comes before what it holds
-  return listPaths(dir).filter(path => isHtml(path) && isApplicationFile(path) && isExcluded(path)).map(toUrl).sort().filter(url => {
+  return listPaths(dir).filter(path => isHtml(path) && isStorable(path, true) && isExcluded(path)).map(toUrl).sort().filter(url => {
     let folder = url;
     do {
       folder = folder.replace(/[^/]*\/?$/, '') || './';
@@ -93,23 +132,24 @@ export function listExcludedPages(dir: string, exclude: readonly string[], store
 }
 
 /**
- * Lists what a folder holds, at any depth.
+ * Lists the files of a folder, at any depth.
  *
  * @param dir - The folder.
- * @returns The paths of its files and folders, relative to it, with `/` separators.
+ * @returns Their paths, relative to it, with `/` separators.
  */
 function listPaths(dir: string): string[] {
-  return readdirSync(dir, { recursive: true, encoding: 'utf-8' }).map(path => path.replaceAll(sep, '/'));
+  return readdirSync(dir, { recursive: true, encoding: 'utf-8' }).filter(path => statSync(join(dir, path)).isFile()).map(path => path.replaceAll(sep, '/'));
 }
 
 /**
- * Tells whether an application may need a file to run. A folder starting with a dot (`.vite`) is no part of it.
+ * Tells whether the service worker may store a file, whatever the patterns say.
  *
  * @param path - The path of the file in the build.
- * @returns Whether it does.
+ * @param pages - Whether the HTML files are stored.
+ * @returns Whether it may.
  */
-function isApplicationFile(path: string): boolean {
-  return APPLICATION_FILE.test(path) && !/(?:^|\/)\./.test(path);
+function isStorable(path: string, pages: boolean): boolean {
+  return !HIDDEN_FILE.test(path) && (pages || !isHtml(path));
 }
 
 /**
@@ -118,7 +158,7 @@ function isApplicationFile(path: string): boolean {
  * @param patterns - The patterns.
  * @returns The function, given the path of a file in the build.
  */
-function createMatcher(patterns: readonly string[]): (path: string) => boolean {
+export function createMatcher(patterns: readonly string[]): (path: string) => boolean {
   const expressions = patterns.map(pattern => new RegExp(patternToRegExp(pattern)));
   return path => expressions.some(expression => expression.test(encodePath(path)));
 }
