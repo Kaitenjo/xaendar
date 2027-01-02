@@ -1,6 +1,6 @@
 import { buildLibrary } from '@xaendar/build-tools';
 import { designTokens } from '@xaendar/design-tokens';
-import { listTokenFiles } from '@xaendar/language-core';
+import { listBuildFolders, listTokenFiles } from '@xaendar/language-core';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readCliVersion } from '../../commands/new/structure/structure';
@@ -50,7 +50,7 @@ export async function buildLibraries(project: XaendarProject, name?: string): Pr
     assertNoLibraryStyles(libraryName, libs[libraryName]);
     const { outDir, ssr, customElements, strictEvents = project.config.strictEvents, entry, entries, wrappers, tokens } = libs[libraryName];
     const libraryOutDir = resolveLibraryFolder(project.dir, root, outDir);
-    const options = { name: libraryName, root, entry, entries, outDir: libraryOutDir, ssr: ssr === true, customElements, compilerExtensions: project.config.compilerExtensions, strictEvents, wrappers, tokens, plugins: [createBabelPlugin(), createCachePlugin(project.dir), ...(known.length ? [designTokens({ tokens: known, dir: project.dir })] : [])], xaendarVersion: version };
+    const options = { name: libraryName, root, entry, entries, outDir: libraryOutDir, ssr: ssr === true, customElements, compilerExtensions: project.config.compilerExtensions, strictEvents, wrappers, tokens, plugins: [createBabelPlugin(), createCachePlugin(project.dir), ...(known.length ? [designTokens({ tokens: known, dir: project.dir, exclude: listBuildFolders(project.config) })] : [])], xaendarVersion: version };
     await buildLibrary(dependencies.length ? Object.assign(options, { dependencies: toBuildDependencies(dependencies, outDirs) }) : options);
     outDirs.set(libraryName, libraryOutDir);
     console.log(`✔  ${libraryName} → ${libraryOutDir}`);

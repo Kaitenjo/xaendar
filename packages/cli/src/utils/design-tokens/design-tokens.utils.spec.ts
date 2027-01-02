@@ -103,6 +103,22 @@ describe('createTokenPlugins()', () => {
     expect(createTokenPlugins({ tokens: ['@acme/kit/tokens.css'], libs: LIBS } as XaendarConfig)).toHaveLength(2);
   });
 
+  it('takes no copy in the folder of another build for a value of the tokens', () => {
+    write({ ...WORKSPACE, 'src/tokens.css': '', 'src/a.css': 'a { color: var(--app-old) }', 'packages-out/kit/tokens.css': ':root { --app-old: red }' });
+    const check = (outDir?: string): string[] => {
+      const config = { tokens: ['src/tokens.css'], libs: { '@acme/kit': { ...LIBS['@acme/kit'], outDir } } };
+      const { configResolved, transformIndexHtml, buildEnd } = createTokenPlugins(config as unknown as XaendarConfig)[1] as unknown as { configResolved: (config: unknown) => void, transformIndexHtml: { handler: (html: string, context: object) => void }, buildEnd: (this: unknown) => void };
+      const warn = vi.fn();
+      configResolved({ root: dir, command: 'build', build: { outDir: 'dist' } });
+      transformIndexHtml.handler('', {});
+      buildEnd.call({ environment: { config: { consumer: 'client' } }, warn });
+      return warn.mock.calls.map(([message]) => message);
+    };
+
+    expect(check()).toEqual([]);
+    expect(check('packages-out/kit')).toEqual([expect.stringContaining('--app-old')]);
+  });
+
   it('refuses a missing stylesheet of a library its pages link by the path the library writes, and leaves one they do not to its build', () => {
     const libs = { '@acme/kit': { root: 'libraries/kit', tokens: ['src/tokens.css', 'src/none.css'] } };
     write(WORKSPACE);

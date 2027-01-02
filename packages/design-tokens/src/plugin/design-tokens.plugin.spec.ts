@@ -206,6 +206,16 @@ describe('designTokens()', () => {
     expect(end(start(dir, { tokens: ['tokens.css'], folders: ['ui', '../none'] }))).toEqual([`Cannot find the folder ../none, whose design tokens are to be checked: write its path from ${dir}.`]);
   });
 
+  it('warns about a name removed and still read, whose old value is in a copy left out', () => {
+    const old = ':root { --app-old: red }';
+    const dir = createTemporaryProject({ 'tokens.css': '', 'a.css': 'a { color: var(--app-old) }', 'build/a.css': old, 'storybook-static/a.css': old, 'android/assets/a.css': old });
+    const tokens = ['tokens.css'];
+
+    expect(end(start(dir, { tokens }))).toEqual([]);
+    expect(end(start(dir, { tokens, exclude: ['android', 'ios'] }))).toEqual(['a.css:1:16']);
+    expect(end(start(dir, { tokens, exclude: ['android/**', '[slug]'] }))).toEqual([`Cannot leave out android/**: exclude takes the paths of folders and files from ${dir}, not patterns.`]);
+  });
+
   it('says nothing of a file deleted while the project is checked', () => {
     const dir = createTemporaryProject({ 'tokens.css': '', 'a.css': 'a { x: var(--none) }', 'b.css': 'a { x: var(--none) }' });
     vi.spyOn(DesignTokenProject.prototype, 'readText').mockReturnValueOnce(undefined);

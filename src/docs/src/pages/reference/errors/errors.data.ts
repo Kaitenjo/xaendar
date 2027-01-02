@@ -2175,6 +2175,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: 'Cannot leave out android/**: exclude takes the paths of folders and files from <path>, not patterns.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
     message: 'No page loads the design tokens: Vite links them only to a page it reads from an index.html. Write import \'virtual:design-tokens.css\'; in the layout of the pages.',
     page: 'tools/design-tokens'
   },

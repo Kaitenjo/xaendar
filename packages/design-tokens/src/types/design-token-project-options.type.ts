@@ -16,8 +16,10 @@ export type DesignTokenProjectOptions = {
    */
   readonly folders?: readonly string[];
   /**
-   * The folders of the project which are not read, as the one the build writes. `node_modules`, `dist`, `coverage` and the
-   * hidden folders never are.
+   * The folders and the files which are not read, relative to `dir`, as the folder the build writes. They are paths, not
+   * patterns. `build` at the top of `dir` and of each of `folders`, and at any depth `node_modules`, `dist`, `coverage`,
+   * `storybook-static` and the hidden folders never are, but for the ones `folders` lists. A stylesheet left out is still read
+   * when a file of the project imports it.
    */
   readonly exclude?: readonly string[];
   /**

@@ -6694,7 +6694,7 @@
           "title": "Without Xaendar",
           "p1": "The plugin is a package of its own, <code>@xaendar/design-tokens</code>, and works in any project built by Vite 6.4, 7.3 or 8, whatever its framework: it reads the <code>.vue</code>, <code>.svelte</code> and <code>.astro</code> files too, and scripts in JavaScript, TypeScript and JSX, with the names a framework gives in its own way (<code>--name=</code> on a component of Svelte, <code>define:vars</code> in Astro). It installs no other package.",
           "p2": "The plugin links the stylesheets to the pages Vite reads from an <code>index.html</code>. SvelteKit, Astro and the other frameworks that write their pages themselves have none: write <code>import 'virtual:design-tokens.css';</code> once, in the script of the layout every page uses. It imports the stylesheets of <code>tokens</code>, in their order. If nothing loads them, a warning says so.",
-          "p3": "<code>designTokens()</code> takes <code>tokens</code>, <code>dir</code>, the folder the paths start from (the root of Vite by default), and <code>folders</code>, other folders to check, in it or out of it (<code>../../packages/ui</code>). The dev server watches the root of Vite and <code>folders</code>: a name declared in another folder of <code>dir</code> is read when it starts. With the CLI of Xaendar there is nothing to add: <code>xaendar.json</code> is enough. The editor features read <code>xaendar.json</code>, so they need a project of Xaendar."
+          "p3": "<code>designTokens()</code> takes <code>tokens</code>, <code>dir</code>, the folder the paths start from (the root of Vite by default), and <code>folders</code>, other folders to check, in it or out of it (<code>../../packages/ui</code>). <code>exclude</code> lists the folders and files to leave out, as paths from <code>dir</code>, not patterns: the copies a tool writes, such as <code>android</code> with Capacitor, where an old stylesheet would hide a name you removed. The folder of the build, <code>build</code> at the top of the project, <code>dist</code>, <code>coverage</code>, <code>storybook-static</code>, <code>node_modules</code> and the hidden folders are always left out; <code>folders</code> brings <code>build</code> back when it holds your sources, and a stylesheet left out is still read when a file of the project imports it. The dev server watches the root of Vite and <code>folders</code>: a name declared in another folder of <code>dir</code> is read when it starts. With the CLI of Xaendar there is nothing to add: <code>xaendar.json</code> is enough. The editor features read <code>xaendar.json</code>, so they need a project of Xaendar."
         }
       },
       "pwa": {
@@ -8594,6 +8594,10 @@
     "Cannot find the folder ../ui, whose design tokens are to be checked: write its path from <path>.": {
       "cause": "An entry of <code>folders</code> of <code>designTokens()</code>, or the <code>root</code> of a library in <code>libs</code>, leads to no folder: its files are not checked, and the names they declare are not known.",
       "fix": "Correct the path, which starts from <code>dir</code>, the root of Vite when it is left out, or from the folder of <code>xaendar.json</code>."
+    },
+    "Cannot leave out android/**: exclude takes the paths of folders and files from <path>, not patterns.": {
+      "cause": "An entry of <code>exclude</code> of <code>designTokens()</code> holds a <code>*</code>: it names no folder and leaves nothing out.",
+      "fix": "Write the path of the folder alone (<code>android</code>): everything in it is left out."
     },
     "No page loads the design tokens: Vite links them only to a page it reads from an index.html. Write import 'virtual:design-tokens.css'; in the layout of the pages.": {
       "cause": "The framework writes its pages without an <code>index.html</code>, as SvelteKit and Astro do, and no file of the project imports the stylesheets of the tokens.",

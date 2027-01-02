@@ -1,5 +1,6 @@
 import type { LoadCompilerExtensionsOptions, SecurityOptions } from '@xaendar/compiler';
-import { dirname, posix } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { dirname, isAbsolute, posix, relative, resolve } from 'node:path';
 import { findConfigFile, readConfigFile, sys } from 'typescript';
 import type { CompilerExtensionsProject } from '../../types/compiler-extensions-project.type';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
@@ -98,16 +99,24 @@ export function readCompilerExtensions(fromDir: string): LoadCompilerExtensionsO
 /**
  * Reads the stylesheets of the design tokens of the nearest `xaendar.json`, walking up from a directory: the ones the project
  * lists (`"tokens": ["src/tokens.css"]`) and the ones of the libraries of the workspace (see {@link listTokenFiles}), with the
- * folder of the file they are found from and the folders of the builds, whose copies are no sources (see {@link listBuildFolders}).
+ * folder of the file they are found from, the folders of the builds, whose copies are no sources (see {@link listBuildFolders}),
+ * and the ones of the libraries, as the build gives them to the reader of the design tokens: it leaves out the `build` at the
+ * top of each, and reads a library kept in one.
  *
  * @param fromDir - Directory to start searching for `xaendar.json` from, typically the directory of the file open.
  * @returns The list and the folders, `undefined` when the file cannot be found or read, or lists none (a list that is not
  *   made of strings, being written, counts as none).
  */
-export function readTokens(fromDir: string): { readonly tokens: readonly string[], readonly dir: string, readonly exclude: readonly string[] } | undefined {
+export function readTokens(fromDir: string): { readonly tokens: readonly string[], readonly dir: string, readonly folders: readonly string[], readonly exclude: readonly string[] } | undefined {
   const config = readConfig(fromDir);
   const tokens = config && listTokenFiles(config.config).known;
-  return tokens?.length ? { tokens, dir: config!.dir, exclude: listBuildFolders(config!.config) } : undefined;
+  if (!tokens?.length) {
+    return undefined;
+  }
+
+  const { dir } = config!;
+  const roots = Object.values(config!.config.libs ?? {}).flatMap(library => typeof library?.root === 'string' ? library.root : []);
+  return { tokens, dir, folders: roots.filter(root => isFolderWithin(resolve(dir, root), dir)), exclude: listBuildFolders(config!.config) };
 }
 
 /**
@@ -139,6 +148,23 @@ export function listTokenFiles({ tokens, libs }: Partial<Pick<XaendarConfig, 'to
  */
 export function listBuildFolders({ ssr, libs }: Partial<Pick<XaendarConfig, 'ssr' | 'libs'>>): string[] {
   return [ssr, ...Object.values(libs ?? {})].flatMap(build => typeof build?.outDir === 'string' ? build.outDir : []);
+}
+
+/**
+ * Tells whether a path leads to a folder of a project, or to the project itself. The links are followed: a project just
+ * cloned, which may be a hostile one, could otherwise have the editor read the whole disk, by `../..` or by a link to `/`.
+ *
+ * @param path - The path, absolute.
+ * @param dir - The folder of the project, absolute.
+ * @returns `true` when it does, `false` for a path which does not exist.
+ */
+function isFolderWithin(path: string, dir: string): boolean {
+  try {
+    const inside = relative(realpathSync(dir), realpathSync(path));
+    return !isAbsolute(inside) && !/^\.\.(?:[\\/]|$)/.test(inside);
+  } catch {
+    return false;
+  }
 }
 
 /**

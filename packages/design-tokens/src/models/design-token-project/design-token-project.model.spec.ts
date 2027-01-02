@@ -3,6 +3,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
+import type { DesignTokenProjectOptions } from '../../types/design-token-project-options.type';
 import { createTemporaryProject } from '../../testing/temporary-project.testing';
 import { DesignTokenProject } from './design-token-project.model';
 
@@ -178,9 +179,19 @@ describe('DesignTokenProject', () => {
   });
 
   it('reads the files of the project, but the tests, what is installed or built, and the folders left out', () => {
-    const dir = createTemporaryProject({ 'a.css': '', 'a.ts': '', 'a.spec.ts': '', 'a.d.ts': '', 'a.md': '', 'dist/a.css': '', 'node_modules/a/a.css': '', '.cache/a.css': '', 'out/a.css': '', 'src/out/a.css': '' });
+    const dir = createTemporaryProject({ 'a.css': '', 'a.ts': '', 'a.spec.ts': '', 'a.d.ts': '', 'a.md': '', 'dist/a.css': '', 'node_modules/a/a.css': '', '.cache/a.css': '', 'out/a.css': '', 'src/out/a.css': '', 'src/b.css': '', 'src/storybook-static/a.css': '', 'build/a.css': '', 'src/build/a.css': '' });
+    const list = (options: Partial<DesignTokenProjectOptions>): string[] => Array.from(new DesignTokenProject({ dir, tokens: [], ...options }).paths, path => path.slice(dir.length + 1)).sort();
 
-    expect(Array.from(new DesignTokenProject({ dir, tokens: [], exclude: ['out'] }).paths, path => path.slice(dir.length + 1)).sort()).toEqual(['a.css', 'a.ts', 'src/out/a.css']);
+    expect(list({ exclude: ['./out/', 'src/b.css', 'none'] })).toEqual(['a.css', 'a.ts', 'src/build/a.css', 'src/out/a.css']);
+    // The top of each folder read holds the copy of a build, and a folder given is read wherever it is
+    expect(list({ folders: ['src'], exclude: ['out', 'src/b.css'] })).toEqual(['a.css', 'a.ts', 'src/out/a.css']);
+    expect(list({ folders: ['build', 'out'], exclude: ['out', 'src'] })).toEqual(['a.css', 'a.ts', 'build/a.css', 'out/a.css']);
+  });
+
+  it('reads a stylesheet left out which a file of the project imports', () => {
+    const dir = createTemporaryProject({ 'a.css': '@import "./generated/a.css"; a { gap: var(--gap) var(--other) }', 'generated/a.css': ':root { --gap: 1px }', 'generated/b.css': ':root { --other: 1px }' });
+
+    expect(new DesignTokenProject({ dir, tokens: [], exclude: ['generated'] }).getWarnings(`${dir}/a.css`).map(({ message }) => message)).toEqual([expect.stringContaining('--other')]);
   });
 
   it('warns about no file it does not read, whose own names it does not know, but for the stylesheets the project imports', () => {

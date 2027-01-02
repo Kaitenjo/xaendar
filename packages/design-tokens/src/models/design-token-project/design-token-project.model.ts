@@ -31,7 +31,7 @@ export class DesignTokenProject {
    */
   private readonly _folders: ReadonlySet<string>;
   /**
-   * The folders which are not read.
+   * The folders and the files which are not read.
    */
   private readonly _exclude: ReadonlySet<string>;
   /**
@@ -59,7 +59,9 @@ export class DesignTokenProject {
   constructor(private readonly _options: DesignTokenProjectOptions) {
     this._dir = resolvePosixPath(_options.dir);
     this._folders = new Set([this._dir, ...(_options.folders ?? []).map(folder => resolvePosixPath(this._dir, folder))]);
-    this._exclude = new Set(_options.exclude?.map(folder => resolvePosixPath(this._dir, folder)));
+    // `build` at the top alone, where SvelteKit and others write a copy: `src/features/build` holds sources
+    const builds = Array.from(this._folders, folder => resolvePosixPath(folder, 'build'));
+    this._exclude = new Set(builds.concat((_options.exclude ?? []).map(path => resolvePosixPath(this._dir, path))));
   }
 
   /**

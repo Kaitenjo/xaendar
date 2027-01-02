@@ -19,7 +19,7 @@ export const STYLESHEET = new RegExp(`\\.(?:${STYLESHEET_EXTENSIONS})(?:$|\\?)`)
 /**
  * The folders never read: what is installed, built, or hidden.
  */
-const SKIPPED = /^(?:\.|(?:node_modules|dist|coverage)$)/;
+const SKIPPED = /^(?:\.|(?:node_modules|dist|coverage|storybook-static)$)/;
 
 /**
  * The size of the largest file read, in bytes: far beyond what anyone writes.
@@ -72,7 +72,7 @@ export function readTextFile(path: string): string | undefined {
  * by another user, holds none.
  *
  * @param dir - The folder of the project, absolute.
- * @param exclude - The folders left out, absolute.
+ * @param exclude - The folders and the files left out, absolute.
  * @returns The paths of the files.
  */
 export function listProjectFiles(dir: string, exclude: ReadonlySet<string>): string[] {
@@ -85,8 +85,12 @@ export function listProjectFiles(dir: string, exclude: ReadonlySet<string>): str
 
   return entries.flatMap(entry => {
     const path = resolvePosixPath(dir, entry.name);
+    if (exclude.has(path)) {
+      return [];
+    }
+
     if (entry.isDirectory()) {
-      return SKIPPED.test(entry.name) || exclude.has(path) ? [] : listProjectFiles(path, exclude);
+      return SKIPPED.test(entry.name) ? [] : listProjectFiles(path, exclude);
     }
 
     return isVariablesFile(entry.name) ? [path] : [];

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -216,7 +216,17 @@ describe('readTokens()', () => {
     writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css'], libs: { ui: { root: 'libraries/ui', outDir: 'packages-out/ui', tokens: ['src/ui.css'] } } }));
     mkdirSync(join(dir, 'libraries', 'ui'), { recursive: true });
 
-    expect(readTokens(join(dir, 'libraries', 'ui'))).toEqual({ tokens: ['src/tokens.css', 'libraries/ui/src/ui.css'], dir, exclude: ['packages-out/ui'] });
+    expect(readTokens(join(dir, 'libraries', 'ui'))).toEqual({ tokens: ['src/tokens.css', 'libraries/ui/src/ui.css'], dir, folders: ['libraries/ui'], exclude: ['packages-out/ui'] });
+  });
+
+  it('gives the folders of the libraries in the project, never one out of it, which could be the whole disk', () => {
+    const dir = freshDir();
+    mkdirSync(join(dir, 'build', 'a'), { recursive: true });
+    symlinkSync(freshDir(), join(dir, 'link'));
+    const roots = ['./build/a', 'build', '.', 'build/../..', freshDir(), 'link', 'none'];
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css'], libs: { ...roots.map(root => ({ root })), e: null, f: {} } }));
+
+    expect(readTokens(dir)?.folders).toEqual(['./build/a', 'build', '.']);
   });
 
   it.each([{}, { tokens: [] }, { tokens: 'src/tokens.css' }, { tokens: [1] }])('returns undefined for %j', config => {

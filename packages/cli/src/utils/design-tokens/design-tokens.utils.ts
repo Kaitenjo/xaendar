@@ -43,7 +43,7 @@ export function createTokenPlugins(config: XaendarConfig | undefined): Plugin[] 
   const plugins = [createLibraryTokensPlugin(config, linked)];
   if (linked.length) {
     assertLibraryTokens(config, linked, process.cwd());
-    plugins.push(designTokens({ tokens: linked, dir: process.cwd(), folders: Object.values(config?.libs ?? {}).map(({ root }) => root) }));
+    plugins.push(designTokens({ tokens: linked, dir: process.cwd(), folders: Object.values(config?.libs ?? {}).map(({ root }) => root), exclude: listBuildFolders(config!) }));
   }
 
   return plugins;

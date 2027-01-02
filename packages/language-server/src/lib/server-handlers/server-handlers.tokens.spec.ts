@@ -76,6 +76,27 @@ afterEach(() => {
 });
 
 describe('XaendarLanguageServer with design tokens', () => {
+  it('takes no stylesheet a build wrote for one of the project, and reads the library kept in build', async () => {
+    const files = {
+      'xaendar.json': JSON.stringify({ tokens: ['src/tokens.css'], libs: { ui: { root: 'build/ui', outDir: 'packages-out/ui' } } }),
+      'packages-out/ui/a.css': ':root { --ui-old: red; --x: var(--none) }',
+      'build/ui/a.css': ':root { --ui-ink: red }',
+      'build/ui/build/a.css': ':root { --ui-older: red }',
+      'src/a.css': 'a { color: var(--ui-old); background: var(--ui-ink); border-color: var(--ui-older) }'
+    };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+
+    const { write, messages } = await open();
+    await write('packages-out/ui/a.css', files['packages-out/ui/a.css']);
+    await write('src/a.css', files['src/a.css']);
+
+    expect(await messages('packages-out/ui/a.css')).toEqual([]);
+    expect(await messages('src/a.css')).toEqual([expect.stringContaining('--ui-old,'), expect.stringContaining('--ui-older,')]);
+  });
+
   it('warns about the names of a stylesheet, of a template and of a component file', async () => {
     const { server, connection, uriOf, messages } = await open('src/app.scss', 'src/app.xd.component.ts', 'src/app.xd.component.html');
 

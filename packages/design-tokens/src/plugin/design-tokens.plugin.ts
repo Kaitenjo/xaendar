@@ -40,7 +40,7 @@ const QUIET_DELAY = 300;
  * - the custom properties of the project are checked (see `getFileWarnings`): the build and the dev server warn about them,
  *   and never fail.
  *
- * @param options - The stylesheets of the tokens.
+ * @param options - The stylesheets of the tokens, and the folders checked and left out.
  * @returns The plugin.
  *
  * @example
@@ -52,7 +52,7 @@ const QUIET_DELAY = 300;
  *   plugins: [designTokens({ tokens: ['@acme/ui/tokens.css', 'src/tokens.css'] })]
  * });
  */
-export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions): Plugin {
+export function designTokens({ tokens, dir, folders = [], exclude = [] }: DesignTokensOptions): Plugin {
   let project: DesignTokenProject;
   let config: ResolvedConfig;
   let projectDir: string;
@@ -94,6 +94,9 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
     const { variables } = project;
     const missing = folders.filter((_folder, i) => !existsSync(checked[i + 1]));
     const warnings = missing.map(folder => `Cannot find the folder ${folder}, whose design tokens are to be checked: write its path from ${projectDir}.`);
+    // `[slug]` and `(group)` are true folders of SvelteKit: only an asterisk tells a pattern
+    const patterns = exclude.filter(path => path.includes('*'));
+    warnings.push(...patterns.map(path => `Cannot leave out ${path}: exclude takes the paths of folders and files from ${projectDir}, not patterns.`));
     warnings.push(...paths.flatMap(path => {
       const found = project.getWarnings(path, variables);
       // The project keeps no text: only the ones to be corrected are read again, for the place of the warnings
@@ -160,7 +163,7 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
       const root = resolvePosixPath(config.root);
       projectDir = resolvePosixPath(dir ?? root);
       checked = [root, ...folders.map(folder => resolvePosixPath(projectDir, folder))];
-      project = new DesignTokenProject({ dir: projectDir, tokens, folders: checked, exclude: [resolvePosixPath(root, config.build.outDir)] });
+      project = new DesignTokenProject({ dir: projectDir, tokens, folders: checked, exclude: [...exclude, resolvePosixPath(root, config.build.outDir)] });
       const [missing] = project.missingTokens;
       if (missing) {
         throw new Error(`Cannot find ${missing}, which the design tokens list: write the path of a stylesheet from ${projectDir}, as src/tokens.css, or the one a package installed exports, as @acme/ui/tokens.css.`);

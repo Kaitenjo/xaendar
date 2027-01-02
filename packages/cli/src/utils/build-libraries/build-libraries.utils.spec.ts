@@ -96,6 +96,23 @@ describe('buildLibraries()', () => {
     ]);
   });
 
+  it('takes no copy in the folder of another library built for a value of the tokens', async () => {
+    const project = writeWorkspace({
+      '@acme/ui': [{ root: 'libraries/ui', outDir: 'packages-out/ui', tokens: ['tokens.css'] }, {}]
+    });
+    mkdirSync(join(dir, 'packages-out/ui'), { recursive: true });
+    writeFileSync(join(dir, 'packages-out/ui/tokens.css'), ':root { --ui-old: red }');
+    writeFileSync(join(dir, 'libraries/ui/tokens.css'), '');
+    writeFileSync(join(dir, 'libraries/ui/a.css'), 'a { color: var(--ui-old) }');
+    await buildLibraries(project);
+    const { configResolved, buildEnd } = vi.mocked(buildLibrary).mock.calls[0][0].plugins!.at(-1) as unknown as { configResolved: (config: unknown) => void, buildEnd: (this: unknown) => void };
+    const warn = vi.fn();
+    configResolved({ root: join(dir, 'libraries/ui'), command: 'build', build: { lib: {}, outDir: 'dist' } });
+    buildEnd.call({ environment: { config: { consumer: 'client' } }, warn });
+
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('--ui-old'));
+  });
+
   it('refuses a missing stylesheet of the tokens of any library before building one', async () => {
     const project = writeWorkspace({
       charts: [{ root: 'libraries/charts' }, {}],
